@@ -1,26 +1,138 @@
+diff --git a/app/src/main/java/eu/kanade/presentation/library/components/CommonMangaItem.kt b/app/src/main/java/eu/kanade/presentation/library/components/CommonMangaItem.kt
+index 5485474..d78465d 100644
+--- a/app/src/main/java/eu/kanade/presentation/library/components/CommonMangaItem.kt
++++ b/app/src/main/java/eu/kanade/presentation/library/components/CommonMangaItem.kt
+@@ -103,6 +103,7 @@ fun MangaCompactGridItem(
+                 // KMK -->
+                 if (DebugToggles.HIDE_COVER_IMAGE_ONLY_SHOW_COLOR.enabled) {
+                     MangaCoverHide.Book(
++                        shape = MaterialTheme.shapes.large,
+                         modifier = Modifier
+                             .fillMaxWidth(),
+                         bgColor = bgColor ?: MaterialTheme.colorScheme.surface.takeIf { isSelected },
+@@ -111,6 +112,7 @@ fun MangaCompactGridItem(
+                 } else {
+                     // KMK <--
+                     MangaCover.Book(
++                        shape = MaterialTheme.shapes.large,
+                         modifier = Modifier
+                             // KMK -->
+                             // .alpha(if (isSelected) GridSelectedCoverAlpha else coverAlpha)
+@@ -158,7 +160,7 @@ private fun BoxScope.CoverTextOverlay(
+ ) {
+     Box(
+         modifier = Modifier
+-            .clip(RoundedCornerShape(bottomStart = 4.dp, bottomEnd = 4.dp))
++            .clip(RoundedCornerShape(bottomStart = 16.dp, bottomEnd = 16.dp))
+             .background(
+                 Brush.verticalGradient(
+                     0f to Color.Transparent,
+@@ -239,6 +241,7 @@ fun MangaComfortableGridItem(
+                     // KMK -->
+                     if (DebugToggles.HIDE_COVER_IMAGE_ONLY_SHOW_COLOR.enabled) {
+                         MangaCoverHide.Book(
++                            shape = MaterialTheme.shapes.large,
+                             modifier = Modifier
+                                 .fillMaxWidth(),
+                             bgColor = bgColor ?: MaterialTheme.colorScheme.surface.takeIf { isSelected },
+@@ -247,6 +250,7 @@ fun MangaComfortableGridItem(
+                     } else {
+                         if (fitToPanoramaCover && usePanoramaCover && coverIsWide) {
+                             MangaCover.Panorama(
++                                shape = MaterialTheme.shapes.large,
+                                 modifier = Modifier
+                                     // KMK -->
+                                     // .alpha(if (isSelected) GridSelectedCoverAlpha else coverAlpha)
+@@ -266,6 +270,7 @@ fun MangaComfortableGridItem(
+                         } else {
+                             // KMK <--
+                             MangaCover.Book(
++                                shape = MaterialTheme.shapes.large,
+                                 modifier = Modifier
+                                     // KMK -->
+                                     // .alpha(if (isSelected) GridSelectedCoverAlpha else coverAlpha)
+@@ -347,7 +352,7 @@ private fun MangaGridCover(
+         if (badgesStart != null) {
+             BadgeGroup(
+                 modifier = Modifier
+-                    .padding(4.dp)
++                    .padding(8.dp)
+                     .align(Alignment.TopStart),
+                 content = badgesStart,
+             )
+@@ -356,7 +361,7 @@ private fun MangaGridCover(
+         if (badgesEnd != null) {
+             BadgeGroup(
+                 modifier = Modifier
+-                    .padding(4.dp)
++                    .padding(8.dp)
+                     .align(Alignment.TopEnd),
+                 content = badgesEnd,
+             )
+@@ -397,7 +402,7 @@ private fun GridItemSelectable(
+ ) {
+     Box(
+         modifier = modifier
+-            .clip(MaterialTheme.shapes.small)
++            .clip(MaterialTheme.shapes.large)
+             .combinedClickable(
+                 onClick = onClick,
+                 onLongClick = onLongClick,
+@@ -459,6 +464,7 @@ fun MangaListItem(
+         // KMK -->
+         if (DebugToggles.HIDE_COVER_IMAGE_ONLY_SHOW_COLOR.enabled) {
+             MangaCoverHide.Square(
++                shape = MaterialTheme.shapes.large,
+                 modifier = Modifier
+                     .fillMaxHeight(),
+                 bgColor = bgColor ?: MaterialTheme.colorScheme.surface.takeIf { isSelected },
+@@ -467,6 +473,7 @@ fun MangaListItem(
+         } else {
+             // KMK <--
+             MangaCover.Square(
++                shape = MaterialTheme.shapes.large,
+                 modifier = Modifier
+                     // KMK -->
+                     // .alpha(coverAlpha)
 diff --git a/app/src/main/java/eu/kanade/tachiyomi/ui/home/HomeScreen.kt b/app/src/main/java/eu/kanade/tachiyomi/ui/home/HomeScreen.kt
-index 353c21e..2c8dffd 100644
+index 353c21e..bc320f7 100644
 --- a/app/src/main/java/eu/kanade/tachiyomi/ui/home/HomeScreen.kt
 +++ b/app/src/main/java/eu/kanade/tachiyomi/ui/home/HomeScreen.kt
-@@ -7,7 +7,6 @@ import androidx.compose.animation.expandVertically
+@@ -7,16 +7,19 @@ import androidx.compose.animation.expandVertically
  import androidx.compose.animation.shrinkVertically
  import androidx.compose.animation.togetherWith
  import androidx.compose.foundation.layout.Box
 -import androidx.compose.foundation.layout.RowScope
  import androidx.compose.foundation.layout.WindowInsets
  import androidx.compose.foundation.layout.consumeWindowInsets
++import androidx.compose.foundation.layout.navigationBarsPadding
  import androidx.compose.foundation.layout.padding
-@@ -15,7 +14,8 @@ import androidx.compose.material3.Badge
++import androidx.compose.foundation.shape.CircleShape
+ import androidx.compose.material3.Badge
  import androidx.compose.material3.BadgedBox
  import androidx.compose.material3.Icon
  import androidx.compose.material3.MaterialTheme
 -import androidx.compose.material3.NavigationBarItem
+ import androidx.compose.material3.NavigationRailItem
 +import androidx.compose.material3.ShortNavigationBar
 +import androidx.compose.material3.ShortNavigationBarItem
- import androidx.compose.material3.NavigationRailItem
++import androidx.compose.material3.Surface
  import androidx.compose.material3.Text
  import androidx.compose.runtime.Composable
-@@ -58,7 +58,6 @@ import soup.compose.material.motion.animation.materialFadeThroughIn
+ import androidx.compose.runtime.CompositionLocalProvider
+@@ -26,9 +29,11 @@ import androidx.compose.runtime.produceState
+ import androidx.compose.runtime.remember
+ import androidx.compose.runtime.rememberCoroutineScope
+ import androidx.compose.ui.Modifier
++import androidx.compose.ui.graphics.Color
+ import androidx.compose.ui.semantics.contentDescription
+ import androidx.compose.ui.semantics.semantics
+ import androidx.compose.ui.text.style.TextOverflow
++import androidx.compose.ui.unit.dp
+ import androidx.compose.ui.util.fastFilter
+ import androidx.compose.ui.util.fastForEach
+ import cafe.adriel.voyager.navigator.LocalNavigator
+@@ -58,7 +63,6 @@ import soup.compose.material.motion.animation.materialFadeThroughIn
  import soup.compose.material.motion.animation.materialFadeThroughOut
  import tachiyomi.domain.library.service.LibraryPreferences
  import tachiyomi.i18n.MR
@@ -28,16 +140,43 @@ index 353c21e..2c8dffd 100644
  import tachiyomi.presentation.core.components.material.NavigationRail
  import tachiyomi.presentation.core.components.material.Scaffold
  import tachiyomi.presentation.core.i18n.pluralStringResource
-@@ -128,7 +127,7 @@ object HomeScreen : Screen() {
+@@ -128,14 +132,27 @@ object HomeScreen : Screen() {
                                  enter = expandVertically(),
                                  exit = shrinkVertically(),
                              ) {
 -                                NavigationBar {
-+                                ShortNavigationBar {
-                                     TABS
-                                         // SY -->
-                                         .fastFilter { it.isEnabled() }
-@@ -211,7 +210,7 @@ object HomeScreen : Screen() {
+-                                    TABS
+-                                        // SY -->
+-                                        .fastFilter { it.isEnabled() }
+-                                        // SY <--
+-                                        .fastForEach {
+-                                            NavigationBarItem(it/* SY --> */, alwaysShowLabel/* SY <-- */)
+-                                        }
++                                // Floating navigation bar
++                                Surface(
++                                    modifier = Modifier
++                                        .navigationBarsPadding()
++                                        .padding(horizontal = 16.dp, vertical = 8.dp),
++                                    shape = CircleShape,
++                                    color = MaterialTheme.colorScheme.surfaceContainerHigh,
++                                    shadowElevation = 6.dp,
++                                ) {
++                                    ShortNavigationBar(
++                                        containerColor = Color.Transparent,
++                                        windowInsets = WindowInsets(0),
++                                    ) {
++                                        TABS
++                                            // SY -->
++                                            .fastFilter { it.isEnabled() }
++                                            // SY <--
++                                            .fastForEach {
++                                                NavigationBarItem(it/* SY --> */, alwaysShowLabel/* SY <-- */)
++                                            }
++                                    }
+                                 }
+                             }
+                         }
+@@ -211,7 +228,7 @@ object HomeScreen : Screen() {
      }
  
      @Composable
@@ -46,7 +185,7 @@ index 353c21e..2c8dffd 100644
          tab: eu.kanade.presentation.util.Tab,
          // SY -->
          alwaysShowLabel: Boolean,
-@@ -221,7 +220,7 @@ object HomeScreen : Screen() {
+@@ -221,7 +238,7 @@ object HomeScreen : Screen() {
          val navigator = LocalNavigator.currentOrThrow
          val scope = rememberCoroutineScope()
          val selected = tabNavigator.current::class == tab::class
@@ -55,7 +194,7 @@ index 353c21e..2c8dffd 100644
              selected = selected,
              onClick = {
                  if (!selected) {
-@@ -231,15 +230,20 @@ object HomeScreen : Screen() {
+@@ -231,15 +248,20 @@ object HomeScreen : Screen() {
                  }
              },
              icon = { NavigationIconItem(tab) },
