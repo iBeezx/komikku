@@ -1,3 +1,39 @@
+diff --git a/app/src/main/java/eu/kanade/presentation/history/components/HistoryItem.kt b/app/src/main/java/eu/kanade/presentation/history/components/HistoryItem.kt
+index eece59f..8cfb8b2 100644
+--- a/app/src/main/java/eu/kanade/presentation/history/components/HistoryItem.kt
++++ b/app/src/main/java/eu/kanade/presentation/history/components/HistoryItem.kt
+@@ -1,11 +1,13 @@
+ package eu.kanade.presentation.history.components
+ 
++import androidx.compose.foundation.background
+ import androidx.compose.foundation.combinedClickable
+ import androidx.compose.foundation.layout.Column
+ import androidx.compose.foundation.layout.Row
+ import androidx.compose.foundation.layout.fillMaxHeight
+ import androidx.compose.foundation.layout.height
+ import androidx.compose.foundation.layout.padding
++import androidx.compose.foundation.shape.RoundedCornerShape
+ import androidx.compose.material.icons.Icons
+ import androidx.compose.material.icons.filled.Circle
+ import androidx.compose.material.icons.outlined.Delete
+@@ -22,6 +24,7 @@ import androidx.compose.runtime.mutableFloatStateOf
+ import androidx.compose.runtime.remember
+ import androidx.compose.ui.Alignment
+ import androidx.compose.ui.Modifier
++import androidx.compose.ui.draw.clip
+ import androidx.compose.ui.graphics.Color
+ import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+ import androidx.compose.ui.platform.LocalHapticFeedback
+@@ -73,6 +76,9 @@ fun HistoryItem(
+     // KMK <--
+     Row(
+         modifier = modifier
++            .padding(horizontal = 12.dp, vertical = 2.dp)
++            .clip(RoundedCornerShape(16.dp))
++            .background(MaterialTheme.colorScheme.surfaceContainer)
+             // KMK -->
+             .selectedBackground(selected)
+             .combinedClickable(
 diff --git a/app/src/main/java/eu/kanade/presentation/library/components/CommonMangaItem.kt b/app/src/main/java/eu/kanade/presentation/library/components/CommonMangaItem.kt
 index 5485474..d78465d 100644
 --- a/app/src/main/java/eu/kanade/presentation/library/components/CommonMangaItem.kt
@@ -141,7 +177,7 @@ index fa53c90..0b08d17 100644
                  .combinedClickable(
                      onClick = onClick,
 diff --git a/app/src/main/java/eu/kanade/presentation/manga/components/MangaInfoHeader.kt b/app/src/main/java/eu/kanade/presentation/manga/components/MangaInfoHeader.kt
-index d23f1e8..a01ddd5 100644
+index d23f1e8..b571920 100644
 --- a/app/src/main/java/eu/kanade/presentation/manga/components/MangaInfoHeader.kt
 +++ b/app/src/main/java/eu/kanade/presentation/manga/components/MangaInfoHeader.kt
 @@ -23,6 +23,7 @@ import androidx.compose.foundation.layout.size
@@ -189,6 +225,15 @@ index d23f1e8..a01ddd5 100644
  
  @Composable
  fun MangaInfoBox(
+@@ -276,7 +278,7 @@ fun MangaActionRow(
+         }
+     }
+ 
+-    Row(modifier = modifier.padding(start = 16.dp, top = 8.dp, end = 16.dp)) {
++    Row(modifier = modifier.padding(start = 16.dp, top = 20.dp, end = 16.dp)) {
+         MangaActionButton(
+             title = if (favorite) {
+                 stringResource(MR.strings.in_library)
 @@ -1018,22 +1020,38 @@ private fun RowScope.MangaActionButton(
      onClick: () -> Unit,
      onLongClick: (() -> Unit)? = null,
@@ -301,6 +346,206 @@ index a45583f..93808c6 100644
      ) {
          Row(
              modifier = Modifier.fillMaxWidth(),
+diff --git a/app/src/main/java/eu/kanade/presentation/more/MoreScreen.kt b/app/src/main/java/eu/kanade/presentation/more/MoreScreen.kt
+index 6506e6d..5db288e 100644
+--- a/app/src/main/java/eu/kanade/presentation/more/MoreScreen.kt
++++ b/app/src/main/java/eu/kanade/presentation/more/MoreScreen.kt
+@@ -8,8 +8,10 @@ import androidx.compose.foundation.layout.Arrangement
+ import androidx.compose.foundation.layout.Row
+ import androidx.compose.foundation.layout.Spacer
+ import androidx.compose.foundation.layout.fillMaxWidth
++import androidx.compose.foundation.layout.height
+ import androidx.compose.foundation.layout.padding
+ import androidx.compose.foundation.layout.width
++import androidx.compose.foundation.shape.RoundedCornerShape
+ import androidx.compose.material.icons.Icons
+ import androidx.compose.material.icons.automirrored.outlined.HelpOutline
+ import androidx.compose.material.icons.automirrored.outlined.Label
+@@ -96,16 +98,19 @@ fun MoreScreen(
+                 LogoHeader()
+             }
+             item {
+-                SwitchPreferenceWidget(
++                MoreCard {
++SwitchPreferenceWidget(
+                     title = stringResource(MR.strings.label_downloaded_only),
+                     subtitle = stringResource(MR.strings.downloaded_only_summary),
+                     icon = Icons.Outlined.CloudOff,
+                     checked = downloadedOnly,
+                     onCheckedChanged = onDownloadedOnlyChange,
+                 )
++}
+             }
+             item {
+-                SwitchPreferenceWidget(
++                MoreCard {
++SwitchPreferenceWidget(
+                     title = stringResource(MR.strings.pref_incognito_mode),
+                     subtitle = stringResource(MR.strings.pref_incognito_mode_summary),
+                     // KMK -->
+@@ -117,34 +122,40 @@ fun MoreScreen(
+                     checked = incognitoMode,
+                     onCheckedChanged = onIncognitoModeChange,
+                 )
++}
+             }
+ 
+-            item { HorizontalDivider() }
++            item { Spacer(Modifier.height(12.dp)) }
+ 
+             // SY -->
+             if (!showNavUpdates) {
+                 item {
+-                    TextPreferenceWidget(
++                    MoreCard {
++TextPreferenceWidget(
+                         title = stringResource(MR.strings.label_recent_updates),
+                         icon = Icons.Outlined.NewReleases,
+                         onPreferenceClick = onClickUpdates,
+                     )
++}
+                 }
+             }
+             if (!showNavHistory) {
+                 item {
+-                    TextPreferenceWidget(
++                    MoreCard {
++TextPreferenceWidget(
+                         title = stringResource(MR.strings.label_recent_manga),
+                         icon = Icons.Outlined.History,
+                         onPreferenceClick = onClickHistory,
+                     )
++}
+                 }
+             }
+             // SY <--
+ 
+             item {
+                 val downloadQueueState = downloadQueueStateProvider()
+-                TextPreferenceWidget(
++                MoreCard {
++TextPreferenceWidget(
+                     title = stringResource(MR.strings.label_download_queue),
+                     subtitle = when (downloadQueueState) {
+                         DownloadQueueState.Stopped -> null
+@@ -170,73 +181,90 @@ fun MoreScreen(
+                     icon = Icons.Outlined.GetApp,
+                     onPreferenceClick = onClickDownloadQueue,
+                 )
++}
+             }
+             item {
+-                TextPreferenceWidget(
++                MoreCard {
++TextPreferenceWidget(
+                     title = stringResource(MR.strings.categories),
+                     icon = Icons.AutoMirrored.Outlined.Label,
+                     onPreferenceClick = onClickCategories,
+                 )
++}
+             }
+             item {
+-                TextPreferenceWidget(
++                MoreCard {
++TextPreferenceWidget(
+                     title = stringResource(MR.strings.label_stats),
+                     icon = Icons.Outlined.QueryStats,
+                     onPreferenceClick = onClickStats,
+                 )
++}
+             }
+             // KMK -->
+             item {
+-                TextPreferenceWidget(
++                MoreCard {
++TextPreferenceWidget(
+                     title = stringResource(KMR.strings.option_label_library_update_errors),
+                     icon = Icons.Outlined.NewReleases,
+                     onPreferenceClick = onClickLibraryUpdateErrors,
+                 )
++}
+             }
+             // KMK <--
+             item {
+-                TextPreferenceWidget(
++                MoreCard {
++TextPreferenceWidget(
+                     title = stringResource(MR.strings.label_data_storage),
+                     icon = Icons.Outlined.Storage,
+                     onPreferenceClick = onClickDataAndStorage,
+                 )
++}
+             }
+             // SY -->
+             // KMK -->
+             if (exhPreferences.isHentaiEnabled.get() || delegateSourcePreferences.delegateSources.get()) {
+                 // KMK <--
+                 item {
+-                    TextPreferenceWidget(
++                    MoreCard {
++TextPreferenceWidget(
+                         title = stringResource(SYMR.strings.eh_batch_add),
+                         icon = Icons.AutoMirrored.Outlined.PlaylistAdd,
+                         onPreferenceClick = onClickBatchAdd,
+                     )
++}
+                 }
+             }
+             // SY <--
+ 
+-            item { HorizontalDivider() }
++            item { Spacer(Modifier.height(12.dp)) }
+ 
+             item {
+-                TextPreferenceWidget(
++                MoreCard {
++TextPreferenceWidget(
+                     title = stringResource(MR.strings.label_settings),
+                     icon = Icons.Outlined.Settings,
+                     onPreferenceClick = onClickSettings,
+                 )
++}
+             }
+             item {
+-                TextPreferenceWidget(
++                MoreCard {
++TextPreferenceWidget(
+                     title = stringResource(MR.strings.pref_category_about),
+                     icon = Icons.Outlined.Info,
+                     onPreferenceClick = onClickAbout,
+                 )
++}
+             }
+             item {
+-                TextPreferenceWidget(
++                MoreCard {
++TextPreferenceWidget(
+                     title = stringResource(MR.strings.label_help),
+                     icon = Icons.AutoMirrored.Outlined.HelpOutline,
+                     onPreferenceClick = { uriHandler.openUri(Constants.URL_HELP) },
+                 )
++}
+             }
+             // KMK -->
+             item {
+@@ -247,6 +275,17 @@ fun MoreScreen(
+     }
+ }
+ 
++@Composable
++private fun MoreCard(content: @Composable () -> Unit) {
++    Surface(
++        modifier = Modifier.padding(horizontal = 12.dp, vertical = 2.dp),
++        shape = RoundedCornerShape(16.dp),
++        color = MaterialTheme.colorScheme.surfaceContainer,
++    ) {
++        content()
++    }
++}
++
+ // KMK -->
+ @Composable
+ fun Sponsor() {
 diff --git a/app/src/main/java/eu/kanade/presentation/more/settings/PreferenceScreen.kt b/app/src/main/java/eu/kanade/presentation/more/settings/PreferenceScreen.kt
 index e093873..d82d13a 100644
 --- a/app/src/main/java/eu/kanade/presentation/more/settings/PreferenceScreen.kt
@@ -356,11 +601,45 @@ index e093873..d82d13a 100644
                      }
                      item {
                          if (i < items.lastIndex) {
+diff --git a/app/src/main/java/eu/kanade/presentation/reader/appbars/ReaderAppBars.kt b/app/src/main/java/eu/kanade/presentation/reader/appbars/ReaderAppBars.kt
+index 73a61f5..ff37c20 100644
+--- a/app/src/main/java/eu/kanade/presentation/reader/appbars/ReaderAppBars.kt
++++ b/app/src/main/java/eu/kanade/presentation/reader/appbars/ReaderAppBars.kt
+@@ -24,11 +24,13 @@ import androidx.compose.foundation.layout.only
+ import androidx.compose.foundation.layout.padding
+ import androidx.compose.foundation.layout.union
+ import androidx.compose.foundation.layout.windowInsetsPadding
++import androidx.compose.foundation.shape.RoundedCornerShape
+ import androidx.compose.material3.MaterialTheme
+ import androidx.compose.material3.surfaceColorAtElevation
+ import androidx.compose.runtime.Composable
+ import androidx.compose.ui.Alignment
+ import androidx.compose.ui.Modifier
++import androidx.compose.ui.draw.clip
+ import androidx.compose.ui.unit.IntOffset
+ import androidx.compose.ui.unit.dp
+ import eu.kanade.presentation.reader.components.ChapterNavigator
+@@ -127,6 +129,7 @@ fun ReaderAppBars(
+                 // SY <--
+                 ReaderTopBar(
+                     modifier = Modifier
++                        .clip(RoundedCornerShape(bottomStart = 28.dp, bottomEnd = 28.dp))
+                         .background(backgroundColor)
+                         .clickable(onClick = onClickTopAppBar),
+                     mangaTitle = mangaTitle,
+@@ -270,6 +273,7 @@ fun ReaderAppBars(
+                 ReaderBottomBar(
+                     modifier = Modifier
+                         .fillMaxWidth()
++                        .clip(RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp))
+                         .background(backgroundColor)
+                         .padding(horizontal = MaterialTheme.padding.small)
+                         .windowInsetsPadding(WindowInsets.navigationBars),
 diff --git a/app/src/main/java/eu/kanade/presentation/theme/TachiyomiTheme.kt b/app/src/main/java/eu/kanade/presentation/theme/TachiyomiTheme.kt
-index 846956d..44e3c8b 100644
+index 846956d..c08032f 100644
 --- a/app/src/main/java/eu/kanade/presentation/theme/TachiyomiTheme.kt
 +++ b/app/src/main/java/eu/kanade/presentation/theme/TachiyomiTheme.kt
-@@ -2,14 +2,17 @@ package eu.kanade.presentation.theme
+@@ -2,14 +2,18 @@ package eu.kanade.presentation.theme
  
  import android.content.Context
  import androidx.compose.foundation.isSystemInDarkTheme
@@ -374,14 +653,23 @@ index 846956d..44e3c8b 100644
  import androidx.compose.runtime.remember
  import androidx.compose.ui.graphics.Color
  import androidx.compose.ui.platform.LocalContext
++import androidx.compose.ui.text.font.FontWeight
 +import androidx.compose.ui.unit.dp
  import com.materialkolor.DynamicMaterialExpressiveTheme
  import eu.kanade.domain.ui.UiPreferences
  import eu.kanade.domain.ui.model.AppTheme
-@@ -103,6 +106,11 @@ private fun BaseTachiyomiTheme(
+@@ -103,6 +107,19 @@ private fun BaseTachiyomiTheme(
                  isAmoled = isAmoled,
              )
          },
++        // Emphasized titles
++        typography = Typography().run {
++            copy(
++                headlineSmall = headlineSmall.copy(fontWeight = FontWeight.Bold),
++                titleLarge = titleLarge.copy(fontWeight = FontWeight.Bold),
++                titleMedium = titleMedium.copy(fontWeight = FontWeight.SemiBold),
++            )
++        },
 +        shapes = Shapes(
 +            extraSmall = RoundedCornerShape(8.dp),
 +            small = RoundedCornerShape(12.dp),
@@ -390,6 +678,53 @@ index 846956d..44e3c8b 100644
          content = content,
      )
  }
+diff --git a/app/src/main/java/eu/kanade/presentation/updates/UpdatesUiItem.kt b/app/src/main/java/eu/kanade/presentation/updates/UpdatesUiItem.kt
+index 44bd792..0bdf789 100644
+--- a/app/src/main/java/eu/kanade/presentation/updates/UpdatesUiItem.kt
++++ b/app/src/main/java/eu/kanade/presentation/updates/UpdatesUiItem.kt
+@@ -8,6 +8,7 @@ import androidx.compose.animation.graphics.res.animatedVectorResource
+ import androidx.compose.animation.graphics.res.rememberAnimatedVectorPainter
+ import androidx.compose.animation.graphics.vector.AnimatedImageVector
+ import androidx.compose.animation.shrinkVertically
++import androidx.compose.foundation.background
+ import androidx.compose.foundation.combinedClickable
+ import androidx.compose.foundation.layout.Box
+ import androidx.compose.foundation.layout.Column
+@@ -20,6 +21,7 @@ import androidx.compose.foundation.layout.sizeIn
+ import androidx.compose.foundation.layout.width
+ import androidx.compose.foundation.lazy.LazyListScope
+ import androidx.compose.foundation.lazy.items
++import androidx.compose.foundation.shape.RoundedCornerShape
+ import androidx.compose.material.icons.Icons
+ import androidx.compose.material.icons.filled.Bookmark
+ import androidx.compose.material.icons.filled.Circle
+@@ -37,6 +39,7 @@ import androidx.compose.runtime.remember
+ import androidx.compose.runtime.setValue
+ import androidx.compose.ui.Alignment
+ import androidx.compose.ui.Modifier
++import androidx.compose.ui.draw.clip
+ import androidx.compose.ui.draw.clipToBounds
+ import androidx.compose.ui.graphics.Color
+ import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+@@ -273,7 +276,9 @@ private fun UpdatesUiItem(
+     }
+ 
+     SwipeableActionsBox(
+-        modifier = modifier.clipToBounds(),
++        modifier = modifier
++            .padding(horizontal = 12.dp, vertical = 2.dp)
++            .clip(RoundedCornerShape(16.dp)),
+         startActions = listOfNotNull(swipeStart),
+         endActions = listOfNotNull(swipeEnd),
+         swipeThreshold = swipeActionThreshold,
+@@ -282,6 +287,7 @@ private fun UpdatesUiItem(
+         // KMK <--
+         Row(
+             modifier = Modifier
++                .background(MaterialTheme.colorScheme.surfaceContainer)
+                 .selectedBackground(selected)
+                 .combinedClickable(
+                     onClick = onClick,
 diff --git a/app/src/main/java/eu/kanade/tachiyomi/ui/home/HomeScreen.kt b/app/src/main/java/eu/kanade/tachiyomi/ui/home/HomeScreen.kt
 index 353c21e..4c03e3a 100644
 --- a/app/src/main/java/eu/kanade/tachiyomi/ui/home/HomeScreen.kt
