@@ -1,3 +1,53 @@
+diff --git a/app/src/main/java/eu/kanade/presentation/browse/BrowseTabWrapper.kt b/app/src/main/java/eu/kanade/presentation/browse/BrowseTabWrapper.kt
+index 4b1cd34..a392ee7 100644
+--- a/app/src/main/java/eu/kanade/presentation/browse/BrowseTabWrapper.kt
++++ b/app/src/main/java/eu/kanade/presentation/browse/BrowseTabWrapper.kt
+@@ -1,6 +1,5 @@
+ package eu.kanade.presentation.browse
+ 
+-import androidx.compose.material3.SnackbarHost
+ import androidx.compose.material3.SnackbarHostState
+ import androidx.compose.runtime.Composable
+ import androidx.compose.runtime.remember
+@@ -8,6 +7,7 @@ import eu.kanade.presentation.components.AppBar
+ import eu.kanade.presentation.components.AppBarActions
+ import eu.kanade.presentation.components.TabContent
+ import tachiyomi.presentation.core.components.material.Scaffold
++import tachiyomi.presentation.core.components.material.SnackbarHost
+ import tachiyomi.presentation.core.i18n.stringResource
+ 
+ @Composable
+diff --git a/app/src/main/java/eu/kanade/presentation/browse/GlobalSearchScreen.kt b/app/src/main/java/eu/kanade/presentation/browse/GlobalSearchScreen.kt
+index 1b33859..165cd69 100644
+--- a/app/src/main/java/eu/kanade/presentation/browse/GlobalSearchScreen.kt
++++ b/app/src/main/java/eu/kanade/presentation/browse/GlobalSearchScreen.kt
+@@ -13,6 +13,7 @@ import eu.kanade.presentation.browse.components.GlobalSearchErrorResultItem
+ import eu.kanade.presentation.browse.components.GlobalSearchLoadingResultItem
+ import eu.kanade.presentation.browse.components.GlobalSearchResultItem
+ import eu.kanade.presentation.browse.components.GlobalSearchToolbar
++import eu.kanade.presentation.browse.components.SourceIcon
+ import eu.kanade.presentation.components.BulkSelectionToolbar
+ import eu.kanade.tachiyomi.source.Source
+ import eu.kanade.tachiyomi.ui.browse.BulkFavoriteScreenModel
+@@ -22,8 +23,8 @@ import eu.kanade.tachiyomi.ui.browse.source.globalsearch.SourceFilter
+ import eu.kanade.tachiyomi.util.system.LocaleHelper
+ import kotlinx.collections.immutable.ImmutableMap
+ import tachiyomi.domain.manga.model.Manga
+-import tachiyomi.presentation.core.components.material.Scaffold
+ import tachiyomi.domain.source.model.Source as DomainSource
++import tachiyomi.presentation.core.components.material.Scaffold
+ 
+ @Composable
+ fun GlobalSearchScreen(
+@@ -150,6 +151,8 @@ internal fun GlobalSearchContent(
+                     subtitle = LocaleHelper.getLocalizedDisplayName(source.lang),
+                     onClick = { onClickSource(source) },
+                     modifier = Modifier.animateItem(),
++                    icon = { SourceIcon(source = domainSource) },
++                    count = (result as? SearchItemResult.Success)?.result?.size,
+                 ) {
+                     when (result) {
+                         SearchItemResult.Loading -> {
 diff --git a/app/src/main/java/eu/kanade/presentation/browse/components/BaseBrowseItem.kt b/app/src/main/java/eu/kanade/presentation/browse/components/BaseBrowseItem.kt
 index 5748bab..d5ecb38 100644
 --- a/app/src/main/java/eu/kanade/presentation/browse/components/BaseBrowseItem.kt
@@ -30,11 +80,147 @@ index 5748bab..d5ecb38 100644
              .combinedClickable(
                  onClick = onClickItem,
                  onLongClick = onLongClickItem,
+diff --git a/app/src/main/java/eu/kanade/presentation/browse/components/GlobalSearchResultItems.kt b/app/src/main/java/eu/kanade/presentation/browse/components/GlobalSearchResultItems.kt
+index 610108d..4a6889b 100644
+--- a/app/src/main/java/eu/kanade/presentation/browse/components/GlobalSearchResultItems.kt
++++ b/app/src/main/java/eu/kanade/presentation/browse/components/GlobalSearchResultItems.kt
+@@ -11,18 +11,22 @@ import androidx.compose.foundation.layout.fillMaxWidth
+ import androidx.compose.foundation.layout.height
+ import androidx.compose.foundation.layout.padding
+ import androidx.compose.foundation.layout.size
++import androidx.compose.foundation.shape.CircleShape
+ import androidx.compose.material.icons.Icons
+ import androidx.compose.material.icons.automirrored.outlined.ArrowForward
+ import androidx.compose.material.icons.outlined.Error
+ import androidx.compose.material3.CircularProgressIndicator
++import androidx.compose.material3.FilledTonalButton
+ import androidx.compose.material3.Icon
+ import androidx.compose.material3.IconButton
+ import androidx.compose.material3.MaterialTheme
++import androidx.compose.material3.Surface
+ import androidx.compose.material3.Text
+ import androidx.compose.runtime.Composable
+ import androidx.compose.ui.Alignment
+ import androidx.compose.ui.Modifier
+ import androidx.compose.ui.text.style.TextAlign
++import androidx.compose.ui.text.style.TextOverflow
+ import androidx.compose.ui.unit.dp
+ import tachiyomi.i18n.MR
+ import tachiyomi.presentation.core.components.material.padding
+@@ -39,6 +43,8 @@ fun GlobalSearchResultItem(
+     // SY -->
+     onLongClick: (() -> Unit)? = null,
+     // SY <--
++    icon: (@Composable () -> Unit)? = null,
++    count: Int? = null,
+     content: @Composable () -> Unit,
+ ) {
+     Column(modifier = modifier) {
+@@ -61,17 +67,42 @@ fun GlobalSearchResultItem(
+             horizontalArrangement = Arrangement.SpaceBetween,
+             verticalAlignment = Alignment.CenterVertically,
+         ) {
+-            Column {
+-                Text(
+-                    text = title,
+-                    style = MaterialTheme.typography.titleMedium,
+-                )
++            if (icon != null) {
++                Box(modifier = Modifier.padding(end = 12.dp)) { icon() }
++            }
++            Column(modifier = Modifier.weight(1f)) {
++                Row(verticalAlignment = Alignment.CenterVertically) {
++                    Text(
++                        text = title,
++                        style = MaterialTheme.typography.titleMedium,
++                        maxLines = 1,
++                        overflow = TextOverflow.Ellipsis,
++                        modifier = Modifier.weight(1f, fill = false),
++                    )
++                    // Number of results from this source
++                    if (count != null) {
++                        Surface(
++                            modifier = Modifier.padding(horizontal = 8.dp),
++                            shape = CircleShape,
++                            color = MaterialTheme.colorScheme.surfaceContainerHighest,
++                        ) {
++                            Text(
++                                text = count.toString(),
++                                style = MaterialTheme.typography.labelMedium,
++                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 2.dp),
++                            )
++                        }
++                    }
++                }
+                 if (subtitle != null) {
+                     Text(text = subtitle)
+                 }
+             }
+-            IconButton(onClick = onClick) {
+-                Icon(imageVector = Icons.AutoMirrored.Outlined.ArrowForward, contentDescription = null)
++            FilledTonalButton(
++                onClick = onClick,
++                modifier = Modifier.padding(end = 8.dp),
++            ) {
++                Text(text = stringResource(MR.strings.label_more) + "  \u203A")
+             }
+         }
+         content()
+diff --git a/app/src/main/java/eu/kanade/presentation/browse/components/GlobalSearchToolbar.kt b/app/src/main/java/eu/kanade/presentation/browse/components/GlobalSearchToolbar.kt
+index a37fedd..ce5d671 100644
+--- a/app/src/main/java/eu/kanade/presentation/browse/components/GlobalSearchToolbar.kt
++++ b/app/src/main/java/eu/kanade/presentation/browse/components/GlobalSearchToolbar.kt
+@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
+ import androidx.compose.foundation.layout.padding
+ import androidx.compose.foundation.layout.size
+ import androidx.compose.foundation.rememberScrollState
++import androidx.compose.foundation.shape.CircleShape
+ import androidx.compose.material.icons.Icons
+ import androidx.compose.material.icons.outlined.DoneAll
+ import androidx.compose.material.icons.outlined.FilterList
+@@ -95,6 +96,7 @@ fun GlobalSearchToolbar(
+                 if (hasPinnedSources) {
+                     // KMK <--
+                     FilterChip(
++                        shape = CircleShape,
+                         selected = sourceFilter == SourceFilter.PinnedOnly,
+                         onClick = { onChangeSearchFilter(SourceFilter.PinnedOnly) },
+                         leadingIcon = {
+@@ -111,6 +113,7 @@ fun GlobalSearchToolbar(
+                     )
+                 }
+                 FilterChip(
++                    shape = CircleShape,
+                     selected = sourceFilter == SourceFilter.All,
+                     onClick = { onChangeSearchFilter(SourceFilter.All) },
+                     leadingIcon = {
+@@ -130,6 +133,7 @@ fun GlobalSearchToolbar(
+             }
+ 
+             FilterChip(
++                shape = CircleShape,
+                 selected = onlyShowHasResults,
+                 onClick = { onToggleResults() },
+                 leadingIcon = {
+@@ -146,6 +150,5 @@ fun GlobalSearchToolbar(
+             )
+         }
+ 
+-        HorizontalDivider()
+     }
+ }
 diff --git a/app/src/main/java/eu/kanade/presentation/components/AppBar.kt b/app/src/main/java/eu/kanade/presentation/components/AppBar.kt
-index b3b17ae..6650284 100644
+index b3b17ae..db6ab49 100644
 --- a/app/src/main/java/eu/kanade/presentation/components/AppBar.kt
 +++ b/app/src/main/java/eu/kanade/presentation/components/AppBar.kt
-@@ -7,7 +7,9 @@ import androidx.compose.foundation.layout.Column
+@@ -1,5 +1,6 @@
+ package eu.kanade.presentation.components
+ 
++import androidx.compose.foundation.background
+ import androidx.compose.foundation.basicMarquee
+ import androidx.compose.foundation.interaction.MutableInteractionSource
+ import androidx.compose.foundation.layout.Box
+@@ -7,7 +8,9 @@ import androidx.compose.foundation.layout.Column
  import androidx.compose.foundation.layout.Row
  import androidx.compose.foundation.layout.RowScope
  import androidx.compose.foundation.layout.fillMaxWidth
@@ -44,7 +230,7 @@ index b3b17ae..6650284 100644
  import androidx.compose.foundation.text.BasicTextField
  import androidx.compose.foundation.text.KeyboardOptions
  import androidx.compose.foundation.text.input.TextFieldLineLimits
-@@ -22,8 +24,10 @@ import androidx.compose.material3.DropdownMenuItem
+@@ -22,8 +25,10 @@ import androidx.compose.material3.DropdownMenuItem
  import androidx.compose.material3.Icon
  import androidx.compose.material3.IconButton
  import androidx.compose.material3.LocalContentColor
@@ -55,7 +241,7 @@ index b3b17ae..6650284 100644
  import androidx.compose.material3.Text
  import androidx.compose.material3.TextFieldDefaults
  import androidx.compose.material3.TooltipAnchorPosition
-@@ -36,6 +40,8 @@ import androidx.compose.material3.minimumInteractiveComponentSize
+@@ -36,6 +41,8 @@ import androidx.compose.material3.minimumInteractiveComponentSize
  import androidx.compose.material3.rememberTooltipState
  import androidx.compose.material3.surfaceColorAtElevation
  import androidx.compose.runtime.Composable
@@ -64,7 +250,7 @@ index b3b17ae..6650284 100644
  import androidx.compose.runtime.derivedStateOf
  import androidx.compose.runtime.getValue
  import androidx.compose.runtime.key
-@@ -69,6 +75,8 @@ import tachiyomi.presentation.core.util.showSoftKeyboard
+@@ -69,6 +76,8 @@ import tachiyomi.presentation.core.util.showSoftKeyboard
  
  const val SEARCH_DEBOUNCE_MILLIS = 250L
  
@@ -73,7 +259,7 @@ index b3b17ae..6650284 100644
  @Composable
  fun AppBar(
      title: String?,
-@@ -140,6 +148,8 @@ fun AppBar(
+@@ -140,6 +149,8 @@ fun AppBar(
  
      scrollBehavior: TopAppBarScrollBehavior? = null,
  ) {
@@ -82,7 +268,24 @@ index b3b17ae..6650284 100644
      Column(
          modifier = modifier,
      ) {
-@@ -171,8 +181,22 @@ fun AppBar(
+@@ -157,7 +168,15 @@ fun AppBar(
+                     Row {
+                         // KMK <--
+                         navigateUp?.let {
+-                            IconButton(onClick = it) {
++                            IconButton(
++                                onClick = it,
++                                modifier = Modifier
++                                    .padding(start = 4.dp)
++                                    .background(
++                                        MaterialTheme.colorScheme.surfaceContainerHigh,
++                                        CircleShape,
++                                    ),
++                            ) {
+                                 UpIcon(navigationIcon = navigationIcon)
+                             }
+                         }
+@@ -171,8 +190,22 @@ fun AppBar(
                      }
                  }
              },
@@ -92,7 +295,7 @@ index b3b17ae..6650284 100644
 +                CompositionLocalProvider(LocalLargeTitle provides isMainScreen) { titleContent() }
 +            },
 +            actions = {
-+                if (isMainScreen) {
++                if (!isActionMode) {
 +                    Surface(
 +                        modifier = Modifier.padding(end = 8.dp),
 +                        shape = CircleShape,
@@ -107,7 +310,7 @@ index b3b17ae..6650284 100644
              colors = TopAppBarDefaults.topAppBarColors(
                  containerColor = backgroundColor ?: MaterialTheme.colorScheme.surfaceColorAtElevation(
                      elevation = if (isActionMode) 3.dp else 0.dp,
-@@ -193,6 +217,11 @@ fun AppBarTitle(
+@@ -193,6 +226,11 @@ fun AppBarTitle(
          title?.let {
              Text(
                  text = it,
@@ -327,7 +530,7 @@ index 69b58c6..41d5b2f 100644
                  modifier = Modifier.animateContentSize(),
                  state = pagerState,
 diff --git a/app/src/main/java/eu/kanade/presentation/components/TabbedScreen.kt b/app/src/main/java/eu/kanade/presentation/components/TabbedScreen.kt
-index 5799bcf..aaefb94 100644
+index 5799bcf..31df486 100644
 --- a/app/src/main/java/eu/kanade/presentation/components/TabbedScreen.kt
 +++ b/app/src/main/java/eu/kanade/presentation/components/TabbedScreen.kt
 @@ -1,5 +1,7 @@
@@ -338,6 +541,22 @@ index 5799bcf..aaefb94 100644
  import androidx.compose.foundation.layout.Column
  import androidx.compose.foundation.layout.PaddingValues
  import androidx.compose.foundation.layout.calculateEndPadding
+@@ -11,7 +13,6 @@ import androidx.compose.foundation.pager.PagerState
+ import androidx.compose.foundation.pager.rememberPagerState
+ import androidx.compose.material3.MaterialTheme
+ import androidx.compose.material3.PrimaryTabRow
+-import androidx.compose.material3.SnackbarHost
+ import androidx.compose.material3.SnackbarHostState
+ import androidx.compose.material3.Tab
+ import androidx.compose.runtime.Composable
+@@ -30,6 +31,7 @@ import kotlinx.collections.immutable.ImmutableList
+ import kotlinx.collections.immutable.persistentListOf
+ import kotlinx.coroutines.launch
+ import tachiyomi.presentation.core.components.material.Scaffold
++import tachiyomi.presentation.core.components.material.SnackbarHost
+ import tachiyomi.presentation.core.components.material.TabText
+ import tachiyomi.presentation.core.i18n.stringResource
+ 
 @@ -99,19 +101,13 @@ fun TabbedScreen(
                  end = contentPadding.calculateEndPadding(LocalLayoutDirection.current),
              ),
@@ -364,6 +583,38 @@ index 5799bcf..aaefb94 100644
  
              HorizontalPager(
                  modifier = Modifier.fillMaxSize(),
+diff --git a/app/src/main/java/eu/kanade/presentation/history/HistoryScreen.kt b/app/src/main/java/eu/kanade/presentation/history/HistoryScreen.kt
+index e82e910..ca74a25 100644
+--- a/app/src/main/java/eu/kanade/presentation/history/HistoryScreen.kt
++++ b/app/src/main/java/eu/kanade/presentation/history/HistoryScreen.kt
+@@ -12,7 +12,6 @@ import androidx.compose.material.icons.outlined.FlipToBack
+ import androidx.compose.material.icons.outlined.SelectAll
+ import androidx.compose.material3.LocalContentColor
+ import androidx.compose.material3.MaterialTheme
+-import androidx.compose.material3.SnackbarHost
+ import androidx.compose.material3.SnackbarHostState
+ import androidx.compose.material3.Text
+ import androidx.compose.runtime.Composable
+@@ -30,17 +29,18 @@ import eu.kanade.presentation.theme.TachiyomiPreviewTheme
+ import eu.kanade.presentation.util.animateItemFastScroll
+ import eu.kanade.tachiyomi.ui.history.HistoryScreenModel
+ import eu.kanade.tachiyomi.ui.history.HistoryScreenModel.HistorySelectionOptions
++import java.time.LocalDate
+ import kotlinx.collections.immutable.persistentListOf
+ import tachiyomi.domain.history.model.HistoryWithRelations
+ import tachiyomi.i18n.MR
+ import tachiyomi.presentation.core.components.FastScrollLazyColumn
+ import tachiyomi.presentation.core.components.ListGroupHeader
+ import tachiyomi.presentation.core.components.material.Scaffold
++import tachiyomi.presentation.core.components.material.SnackbarHost
+ import tachiyomi.presentation.core.i18n.stringResource
+ import tachiyomi.presentation.core.screens.EmptyScreen
+ import tachiyomi.presentation.core.screens.LoadingScreen
+ import tachiyomi.presentation.core.theme.active
+-import java.time.LocalDate
+ 
+ @Composable
+ fun HistoryScreen(
 diff --git a/app/src/main/java/eu/kanade/presentation/history/components/HistoryItem.kt b/app/src/main/java/eu/kanade/presentation/history/components/HistoryItem.kt
 index eece59f..8cfb8b2 100644
 --- a/app/src/main/java/eu/kanade/presentation/history/components/HistoryItem.kt
@@ -676,7 +927,7 @@ index 6aa87a0..cd18848 100644
      }
  }
 diff --git a/app/src/main/java/eu/kanade/presentation/manga/MangaScreen.kt b/app/src/main/java/eu/kanade/presentation/manga/MangaScreen.kt
-index 0e0d1f5..e2c1af8 100644
+index 0e0d1f5..56f8f24 100644
 --- a/app/src/main/java/eu/kanade/presentation/manga/MangaScreen.kt
 +++ b/app/src/main/java/eu/kanade/presentation/manga/MangaScreen.kt
 @@ -22,6 +22,7 @@ import androidx.compose.foundation.lazy.LazyListScope
@@ -687,7 +938,15 @@ index 0e0d1f5..e2c1af8 100644
  import androidx.compose.foundation.verticalScroll
  import androidx.compose.material.icons.Icons
  import androidx.compose.material.icons.filled.PlayArrow
-@@ -74,8 +75,10 @@ import eu.kanade.presentation.manga.components.ExpandableMangaDescription
+@@ -30,7 +31,6 @@ import androidx.compose.material3.HorizontalDivider
+ import androidx.compose.material3.Icon
+ import androidx.compose.material3.MaterialTheme
+ import androidx.compose.material3.SmallExtendedFloatingActionButton
+-import androidx.compose.material3.SnackbarHost
+ import androidx.compose.material3.SnackbarHostState
+ import androidx.compose.material3.Text
+ import androidx.compose.material3.animateFloatingActionButton
+@@ -74,8 +74,10 @@ import eu.kanade.presentation.manga.components.ExpandableMangaDescription
  import eu.kanade.presentation.manga.components.MangaActionRow
  import eu.kanade.presentation.manga.components.MangaBottomActionMenu
  import eu.kanade.presentation.manga.components.MangaChapterListItem
@@ -698,7 +957,7 @@ index 0e0d1f5..e2c1af8 100644
  import eu.kanade.presentation.manga.components.MangaToolbar
  import eu.kanade.presentation.manga.components.MissingChapterCountListItem
  import eu.kanade.presentation.manga.components.OutlinedButtonWithArrow
-@@ -110,6 +113,10 @@ import exh.ui.metadata.adapters.LanraragiDescription
+@@ -110,6 +112,10 @@ import exh.ui.metadata.adapters.LanraragiDescription
  import exh.ui.metadata.adapters.MangaDexDescription
  import exh.ui.metadata.adapters.NHentaiDescription
  import exh.ui.metadata.adapters.PururinDescription
@@ -709,6 +968,14 @@ index 0e0d1f5..e2c1af8 100644
  import tachiyomi.domain.chapter.model.Chapter
  import tachiyomi.domain.chapter.service.missingChaptersCount
  import tachiyomi.domain.library.service.LibraryPreferences
+@@ -122,6 +128,7 @@ import tachiyomi.presentation.core.components.TwoPanelBox
+ import tachiyomi.presentation.core.components.VerticalFastScroller
+ import tachiyomi.presentation.core.components.material.PullRefresh
+ import tachiyomi.presentation.core.components.material.Scaffold
++import tachiyomi.presentation.core.components.material.SnackbarHost
+ import tachiyomi.presentation.core.components.material.padding
+ import tachiyomi.presentation.core.i18n.stringResource
+ import tachiyomi.presentation.core.util.collectAsState
 @@ -129,10 +136,6 @@ import tachiyomi.presentation.core.util.shouldExpandFAB
  import tachiyomi.source.local.isLocal
  import uy.kohesive.injekt.Injekt
@@ -878,6 +1145,26 @@ index 287f4a8..17887e3 100644
              .clip(shape)
              // KMK -->
              .alpha(if (succeed) alpha else 1f)
+diff --git a/app/src/main/java/eu/kanade/presentation/manga/components/MangaCoverDialog.kt b/app/src/main/java/eu/kanade/presentation/manga/components/MangaCoverDialog.kt
+index 55b4885..b4183f4 100644
+--- a/app/src/main/java/eu/kanade/presentation/manga/components/MangaCoverDialog.kt
++++ b/app/src/main/java/eu/kanade/presentation/manga/components/MangaCoverDialog.kt
+@@ -20,7 +20,6 @@ import androidx.compose.material3.Icon
+ import androidx.compose.material3.IconButton
+ import androidx.compose.material3.MaterialTheme
+ import androidx.compose.material3.MenuDefaults
+-import androidx.compose.material3.SnackbarHost
+ import androidx.compose.material3.SnackbarHostState
+ import androidx.compose.material3.Text
+ import androidx.compose.material3.contentColorFor
+@@ -54,6 +53,7 @@ import kotlinx.collections.immutable.persistentListOf
+ import tachiyomi.domain.manga.model.Manga
+ import tachiyomi.i18n.MR
+ import tachiyomi.presentation.core.components.material.Scaffold
++import tachiyomi.presentation.core.components.material.SnackbarHost
+ import tachiyomi.presentation.core.i18n.stringResource
+ import tachiyomi.presentation.core.util.clickableNoIndication
+ 
 diff --git a/app/src/main/java/eu/kanade/presentation/manga/components/MangaInfoHeader.kt b/app/src/main/java/eu/kanade/presentation/manga/components/MangaInfoHeader.kt
 index d23f1e8..545f236 100644
 --- a/app/src/main/java/eu/kanade/presentation/manga/components/MangaInfoHeader.kt
@@ -2140,9 +2427,40 @@ index 846956d..324b97e 100644
      )
  }
 diff --git a/app/src/main/java/eu/kanade/presentation/updates/UpdatesScreen.kt b/app/src/main/java/eu/kanade/presentation/updates/UpdatesScreen.kt
-index 03e8cdf..daf9235 100644
+index 03e8cdf..82e140c 100644
 --- a/app/src/main/java/eu/kanade/presentation/updates/UpdatesScreen.kt
 +++ b/app/src/main/java/eu/kanade/presentation/updates/UpdatesScreen.kt
+@@ -11,7 +11,6 @@ import androidx.compose.material.icons.outlined.Refresh
+ import androidx.compose.material.icons.outlined.SelectAll
+ import androidx.compose.material3.LocalContentColor
+ import androidx.compose.material3.MaterialTheme
+-import androidx.compose.material3.SnackbarHost
+ import androidx.compose.material3.SnackbarHostState
+ import androidx.compose.material3.TopAppBarScrollBehavior
+ import androidx.compose.runtime.Composable
+@@ -30,6 +29,8 @@ import eu.kanade.presentation.manga.components.MangaBottomActionMenu
+ import eu.kanade.tachiyomi.data.download.model.Download
+ import eu.kanade.tachiyomi.ui.updates.UpdatesItem
+ import eu.kanade.tachiyomi.ui.updates.UpdatesScreenModel
++import java.time.LocalDate
++import kotlin.time.Duration.Companion.seconds
+ import kotlinx.collections.immutable.persistentListOf
+ import kotlinx.coroutines.delay
+ import kotlinx.coroutines.launch
+@@ -38,12 +39,11 @@ import tachiyomi.i18n.MR
+ import tachiyomi.presentation.core.components.FastScrollLazyColumn
+ import tachiyomi.presentation.core.components.material.PullRefresh
+ import tachiyomi.presentation.core.components.material.Scaffold
++import tachiyomi.presentation.core.components.material.SnackbarHost
+ import tachiyomi.presentation.core.i18n.stringResource
+ import tachiyomi.presentation.core.screens.EmptyScreen
+ import tachiyomi.presentation.core.screens.LoadingScreen
+ import tachiyomi.presentation.core.theme.active
+-import java.time.LocalDate
+-import kotlin.time.Duration.Companion.seconds
+ 
+ @Composable
+ fun UpdateScreen(
 @@ -192,11 +192,6 @@ private fun UpdatesAppBar(
                          iconTint = if (hasFilters) MaterialTheme.colorScheme.active else LocalContentColor.current,
                          onClick = onFilterClicked,
@@ -2431,6 +2749,65 @@ index 0000000..285a458
 +        )
 +    }
 +}
+diff --git a/app/src/main/java/eu/kanade/tachiyomi/ui/browse/extension/ExtensionsScreen.kt b/app/src/main/java/eu/kanade/tachiyomi/ui/browse/extension/ExtensionsScreen.kt
+index 659cb7c..97c00c0 100644
+--- a/app/src/main/java/eu/kanade/tachiyomi/ui/browse/extension/ExtensionsScreen.kt
++++ b/app/src/main/java/eu/kanade/tachiyomi/ui/browse/extension/ExtensionsScreen.kt
+@@ -1,6 +1,5 @@
+ package eu.kanade.tachiyomi.ui.browse.extension
+ 
+-import androidx.compose.material3.SnackbarHost
+ import androidx.compose.material3.SnackbarHostState
+ import androidx.compose.runtime.Composable
+ import androidx.compose.runtime.LaunchedEffect
+@@ -17,6 +16,7 @@ import eu.kanade.presentation.util.Screen
+ import eu.kanade.tachiyomi.ui.main.MainActivity
+ import tachiyomi.i18n.MR
+ import tachiyomi.presentation.core.components.material.Scaffold
++import tachiyomi.presentation.core.components.material.SnackbarHost
+ import tachiyomi.presentation.core.i18n.stringResource
+ 
+ /**
+diff --git a/app/src/main/java/eu/kanade/tachiyomi/ui/browse/migration/search/MigrateSourceSearchScreen.kt b/app/src/main/java/eu/kanade/tachiyomi/ui/browse/migration/search/MigrateSourceSearchScreen.kt
+index 5090a72..0117ece 100644
+--- a/app/src/main/java/eu/kanade/tachiyomi/ui/browse/migration/search/MigrateSourceSearchScreen.kt
++++ b/app/src/main/java/eu/kanade/tachiyomi/ui/browse/migration/search/MigrateSourceSearchScreen.kt
+@@ -5,7 +5,6 @@ import androidx.compose.material.icons.Icons
+ import androidx.compose.material.icons.outlined.FilterList
+ import androidx.compose.material3.Icon
+ import androidx.compose.material3.SmallExtendedFloatingActionButton
+-import androidx.compose.material3.SnackbarHost
+ import androidx.compose.material3.SnackbarHostState
+ import androidx.compose.material3.Text
+ import androidx.compose.material3.animateFloatingActionButton
+@@ -49,6 +48,7 @@ import tachiyomi.domain.manga.model.Manga
+ import tachiyomi.i18n.MR
+ import tachiyomi.i18n.sy.SYMR
+ import tachiyomi.presentation.core.components.material.Scaffold
++import tachiyomi.presentation.core.components.material.SnackbarHost
+ import tachiyomi.presentation.core.i18n.stringResource
+ import tachiyomi.presentation.core.screens.LoadingScreen
+ import tachiyomi.source.local.LocalSource
+diff --git a/app/src/main/java/eu/kanade/tachiyomi/ui/browse/source/browse/BrowseSourceScreen.kt b/app/src/main/java/eu/kanade/tachiyomi/ui/browse/source/browse/BrowseSourceScreen.kt
+index a29c3c4..bb52cca 100644
+--- a/app/src/main/java/eu/kanade/tachiyomi/ui/browse/source/browse/BrowseSourceScreen.kt
++++ b/app/src/main/java/eu/kanade/tachiyomi/ui/browse/source/browse/BrowseSourceScreen.kt
+@@ -18,7 +18,6 @@ import androidx.compose.material3.FilterChipDefaults
+ import androidx.compose.material3.HorizontalDivider
+ import androidx.compose.material3.Icon
+ import androidx.compose.material3.MaterialTheme
+-import androidx.compose.material3.SnackbarHost
+ import androidx.compose.material3.SnackbarHostState
+ import androidx.compose.material3.Text
+ import androidx.compose.runtime.Composable
+@@ -80,6 +79,7 @@ import tachiyomi.domain.source.model.StubSource
+ import tachiyomi.i18n.MR
+ import tachiyomi.i18n.kmk.KMR
+ import tachiyomi.presentation.core.components.material.Scaffold
++import tachiyomi.presentation.core.components.material.SnackbarHost
+ import tachiyomi.presentation.core.components.material.padding
+ import tachiyomi.presentation.core.i18n.stringResource
+ import tachiyomi.presentation.core.screens.LoadingScreen
 diff --git a/app/src/main/java/eu/kanade/tachiyomi/ui/home/HomeScreen.kt b/app/src/main/java/eu/kanade/tachiyomi/ui/home/HomeScreen.kt
 index 353c21e..e0095fa 100644
 --- a/app/src/main/java/eu/kanade/tachiyomi/ui/home/HomeScreen.kt
@@ -2632,6 +3009,92 @@ index 353c21e..e0095fa 100644
          )
      }
  
+diff --git a/app/src/main/java/eu/kanade/tachiyomi/ui/library/LibraryTab.kt b/app/src/main/java/eu/kanade/tachiyomi/ui/library/LibraryTab.kt
+index f1ed6b0..b65e18a 100644
+--- a/app/src/main/java/eu/kanade/tachiyomi/ui/library/LibraryTab.kt
++++ b/app/src/main/java/eu/kanade/tachiyomi/ui/library/LibraryTab.kt
+@@ -7,7 +7,6 @@ import androidx.compose.animation.graphics.vector.AnimatedImageVector
+ import androidx.compose.foundation.layout.padding
+ import androidx.compose.material.icons.Icons
+ import androidx.compose.material.icons.automirrored.outlined.HelpOutline
+-import androidx.compose.material3.SnackbarHost
+ import androidx.compose.material3.SnackbarHostState
+ import androidx.compose.material3.SnackbarResult
+ import androidx.compose.runtime.Composable
+@@ -78,6 +77,7 @@ import tachiyomi.i18n.MR
+ import tachiyomi.i18n.kmk.KMR
+ import tachiyomi.i18n.sy.SYMR
+ import tachiyomi.presentation.core.components.material.Scaffold
++import tachiyomi.presentation.core.components.material.SnackbarHost
+ import tachiyomi.presentation.core.i18n.stringResource
+ import tachiyomi.presentation.core.screens.EmptyScreen
+ import tachiyomi.presentation.core.screens.EmptyScreenAction
+diff --git a/app/src/main/java/eu/kanade/tachiyomi/ui/manga/RelatedMangasScreen.kt b/app/src/main/java/eu/kanade/tachiyomi/ui/manga/RelatedMangasScreen.kt
+index b4b3fe6..46ab7eb 100644
+--- a/app/src/main/java/eu/kanade/tachiyomi/ui/manga/RelatedMangasScreen.kt
++++ b/app/src/main/java/eu/kanade/tachiyomi/ui/manga/RelatedMangasScreen.kt
+@@ -2,7 +2,6 @@ package eu.kanade.tachiyomi.ui.manga
+ 
+ import android.content.res.Configuration
+ import androidx.compose.foundation.lazy.grid.GridCells
+-import androidx.compose.material3.SnackbarHost
+ import androidx.compose.material3.SnackbarHostState
+ import androidx.compose.runtime.Composable
+ import androidx.compose.runtime.collectAsState
+@@ -24,6 +23,7 @@ import eu.kanade.tachiyomi.ui.browse.source.globalsearch.GlobalSearchScreen
+ import kotlinx.coroutines.CoroutineScope
+ import tachiyomi.domain.library.service.LibraryPreferences
+ import tachiyomi.presentation.core.components.material.Scaffold
++import tachiyomi.presentation.core.components.material.SnackbarHost
+ import uy.kohesive.injekt.Injekt
+ import uy.kohesive.injekt.api.get
+ 
+diff --git a/app/src/main/java/exh/md/follows/MangaDexFollowsScreen.kt b/app/src/main/java/exh/md/follows/MangaDexFollowsScreen.kt
+index 658823b..477f8c5 100644
+--- a/app/src/main/java/exh/md/follows/MangaDexFollowsScreen.kt
++++ b/app/src/main/java/exh/md/follows/MangaDexFollowsScreen.kt
+@@ -1,7 +1,6 @@
+ package exh.md.follows
+ 
+ import androidx.activity.compose.BackHandler
+-import androidx.compose.material3.SnackbarHost
+ import androidx.compose.material3.SnackbarHostState
+ import androidx.compose.runtime.Composable
+ import androidx.compose.runtime.collectAsState
+@@ -32,6 +31,7 @@ import mihon.presentation.core.util.collectAsLazyPagingItems
+ import tachiyomi.core.common.util.lang.launchIO
+ import tachiyomi.i18n.sy.SYMR
+ import tachiyomi.presentation.core.components.material.Scaffold
++import tachiyomi.presentation.core.components.material.SnackbarHost
+ import tachiyomi.presentation.core.i18n.stringResource
+ import tachiyomi.presentation.core.screens.LoadingScreen
+ 
+diff --git a/app/src/main/java/exh/recs/BrowseRecommendsScreen.kt b/app/src/main/java/exh/recs/BrowseRecommendsScreen.kt
+index 2d91fd2..be58f51 100644
+--- a/app/src/main/java/exh/recs/BrowseRecommendsScreen.kt
++++ b/app/src/main/java/exh/recs/BrowseRecommendsScreen.kt
+@@ -1,7 +1,6 @@
+ package exh.recs
+ 
+ import androidx.activity.compose.BackHandler
+-import androidx.compose.material3.SnackbarHost
+ import androidx.compose.material3.SnackbarHostState
+ import androidx.compose.runtime.Composable
+ import androidx.compose.runtime.collectAsState
+@@ -24,11 +23,12 @@ import eu.kanade.tachiyomi.ui.browse.source.SourcesScreen
+ import eu.kanade.tachiyomi.ui.manga.MangaScreen
+ import eu.kanade.tachiyomi.ui.webview.WebViewActivity
+ import exh.recs.batch.RankedSearchResults
++import java.io.Serializable
+ import mihon.presentation.core.util.collectAsLazyPagingItems
+ import tachiyomi.domain.manga.model.Manga
+ import tachiyomi.presentation.core.components.material.Scaffold
++import tachiyomi.presentation.core.components.material.SnackbarHost
+ import tachiyomi.presentation.core.screens.LoadingScreen
+-import java.io.Serializable
+ 
+ class BrowseRecommendsScreen(
+     private val args: Args,
 diff --git a/i18n-kmk/src/commonMain/moko-resources/base/strings.xml b/i18n-kmk/src/commonMain/moko-resources/base/strings.xml
 index ab4b7fa..89f743e 100644
 --- a/i18n-kmk/src/commonMain/moko-resources/base/strings.xml
@@ -2745,6 +3208,39 @@ index 08b10cd..5b0ccdc 100644
          )
      }
  }
+diff --git a/presentation-core/src/main/java/tachiyomi/presentation/core/components/material/SnackbarHost.kt b/presentation-core/src/main/java/tachiyomi/presentation/core/components/material/SnackbarHost.kt
+new file mode 100644
+index 0000000..6177349
+--- /dev/null
++++ b/presentation-core/src/main/java/tachiyomi/presentation/core/components/material/SnackbarHost.kt
+@@ -0,0 +1,27 @@
++package tachiyomi.presentation.core.components.material
++
++import androidx.compose.foundation.layout.padding
++import androidx.compose.foundation.shape.RoundedCornerShape
++import androidx.compose.material3.MaterialTheme
++import androidx.compose.material3.Snackbar
++import androidx.compose.material3.SnackbarHostState
++import androidx.compose.runtime.Composable
++import androidx.compose.ui.Modifier
++import androidx.compose.ui.unit.dp
++import androidx.compose.material3.SnackbarHost as M3SnackbarHost
++
++/** Expressive snackbar: rounded, tonal and following the app theme */
++@Composable
++fun SnackbarHost(hostState: SnackbarHostState, modifier: Modifier = Modifier) {
++    M3SnackbarHost(hostState = hostState, modifier = modifier) { data ->
++        Snackbar(
++            snackbarData = data,
++            modifier = Modifier.padding(horizontal = 8.dp),
++            shape = RoundedCornerShape(28.dp),
++            containerColor = MaterialTheme.colorScheme.secondaryContainer,
++            contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
++            actionColor = MaterialTheme.colorScheme.primary,
++            dismissActionContentColor = MaterialTheme.colorScheme.onSecondaryContainer,
++        )
++    }
++}
 diff --git a/presentation-core/src/main/java/tachiyomi/presentation/core/screens/LoadingScreen.kt b/presentation-core/src/main/java/tachiyomi/presentation/core/screens/LoadingScreen.kt
 index c9ef088..0a27c1f 100644
 --- a/presentation-core/src/main/java/tachiyomi/presentation/core/screens/LoadingScreen.kt
