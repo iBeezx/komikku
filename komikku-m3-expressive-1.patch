@@ -3298,7 +3298,7 @@ index 1a34d7a..c09ef4a 100644
  }
  
 diff --git a/presentation-core/src/main/java/tachiyomi/presentation/core/components/SettingsItems.kt b/presentation-core/src/main/java/tachiyomi/presentation/core/components/SettingsItems.kt
-index 3e5da10..2b5f6ea 100644
+index 3e5da10..5a64f74 100644
 --- a/presentation-core/src/main/java/tachiyomi/presentation/core/components/SettingsItems.kt
 +++ b/presentation-core/src/main/java/tachiyomi/presentation/core/components/SettingsItems.kt
 @@ -1,8 +1,10 @@
@@ -3557,7 +3557,7 @@ index 3e5da10..2b5f6ea 100644
              .clickable(onClick = onClick)
              .fillMaxWidth()
              .padding(
-@@ -479,10 +523,29 @@ private fun BaseSettingsItem(
+@@ -479,10 +523,30 @@ private fun BaseSettingsItem(
          verticalAlignment = Alignment.CenterVertically,
          horizontalArrangement = Arrangement.spacedBy(24.dp),
      ) {
@@ -3566,6 +3566,7 @@ index 3e5da10..2b5f6ea 100644
 -            text = label,
 -            style = MaterialTheme.typography.bodyMedium,
 -        )
++        val row = this
 +        CompositionLocalProvider(LocalContentColor provides contentColor) {
 +            Box(
 +                modifier = Modifier
@@ -3573,14 +3574,14 @@ index 3e5da10..2b5f6ea 100644
 +                    .background(contentColor.copy(alpha = 0.12f), CircleShape),
 +                contentAlignment = Alignment.Center,
 +            ) {
-+                widget()
++                row.widget()
 +            }
 +            Text(
 +                text = label,
 +                style = MaterialTheme.typography.titleSmall,
 +                modifier = Modifier.weight(1f),
 +            )
-+            trailing()
++            row.trailing()
 +        }
      }
  }
