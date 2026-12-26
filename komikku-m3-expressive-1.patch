@@ -1,3 +1,15 @@
+diff --git a/app/build.gradle.kts b/app/build.gradle.kts
+index edc0363..fd9c339 100644
+--- a/app/build.gradle.kts
++++ b/app/build.gradle.kts
+@@ -105,7 +105,6 @@ android {
+         // KMK -->
+         getByName("preview").res.directories.add("src/beta/res")
+         // KMK <--
+-        getByName("benchmark").res.directories.add("src/debug/res")
+     }
+ 
+     splits {
 diff --git a/app/src/main/java/eu/kanade/presentation/browse/BrowseTabWrapper.kt b/app/src/main/java/eu/kanade/presentation/browse/BrowseTabWrapper.kt
 index 4b1cd34..a392ee7 100644
 --- a/app/src/main/java/eu/kanade/presentation/browse/BrowseTabWrapper.kt
@@ -651,6 +663,116 @@ index eece59f..8cfb8b2 100644
              // KMK -->
              .selectedBackground(selected)
              .combinedClickable(
+diff --git a/app/src/main/java/eu/kanade/presentation/library/LibrarySettingsDialog.kt b/app/src/main/java/eu/kanade/presentation/library/LibrarySettingsDialog.kt
+index ff46086..d1476b5 100644
+--- a/app/src/main/java/eu/kanade/presentation/library/LibrarySettingsDialog.kt
++++ b/app/src/main/java/eu/kanade/presentation/library/LibrarySettingsDialog.kt
+@@ -1,6 +1,7 @@
+ package eu.kanade.presentation.library
+ 
+ import android.content.res.Configuration
++import androidx.compose.foundation.background
+ import androidx.compose.foundation.clickable
+ import androidx.compose.foundation.layout.Arrangement
+ import androidx.compose.foundation.layout.Column
+@@ -10,9 +11,18 @@ import androidx.compose.foundation.layout.Spacer
+ import androidx.compose.foundation.layout.fillMaxWidth
+ import androidx.compose.foundation.layout.padding
+ import androidx.compose.foundation.rememberScrollState
++import androidx.compose.foundation.shape.RoundedCornerShape
+ import androidx.compose.foundation.verticalScroll
+ import androidx.compose.material.icons.Icons
+ import androidx.compose.material.icons.filled.Refresh
++import androidx.compose.material.icons.outlined.Bookmark
++import androidx.compose.material.icons.outlined.DoneAll
++import androidx.compose.material.icons.outlined.Download
++import androidx.compose.material.icons.outlined.LocalFireDepartment
++import androidx.compose.material.icons.outlined.MarkChatUnread
++import androidx.compose.material.icons.outlined.PlayCircle
++import androidx.compose.material.icons.outlined.Schedule
++import androidx.compose.material.icons.outlined.Sync
+ import androidx.compose.material3.Checkbox
+ import androidx.compose.material3.FilterChip
+ import androidx.compose.material3.MaterialTheme
+@@ -26,6 +36,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
+ import androidx.compose.runtime.setValue
+ import androidx.compose.ui.Alignment
+ import androidx.compose.ui.Modifier
++import androidx.compose.ui.draw.clip
+ import androidx.compose.ui.platform.LocalConfiguration
+ import androidx.compose.ui.res.painterResource
+ import androidx.compose.ui.unit.dp
+@@ -129,6 +140,7 @@ private fun ColumnScope.FilterPage(
+ 
+     TriStateItem(
+         label = stringResource(MR.strings.label_downloaded),
++        icon = Icons.Outlined.Download,
+         state = if (downloadedOnly) {
+             TriState.ENABLED_IS
+         } else {
+@@ -140,24 +152,28 @@ private fun ColumnScope.FilterPage(
+     val filterUnread by screenModel.libraryPreferences.filterUnread.collectAsState()
+     TriStateItem(
+         label = stringResource(MR.strings.action_filter_unread),
++        icon = Icons.Outlined.MarkChatUnread,
+         state = filterUnread,
+         onClick = { screenModel.toggleFilter(LibraryPreferences::filterUnread) },
+     )
+     val filterStarted by screenModel.libraryPreferences.filterStarted.collectAsState()
+     TriStateItem(
+         label = stringResource(MR.strings.label_started),
++        icon = Icons.Outlined.PlayCircle,
+         state = filterStarted,
+         onClick = { screenModel.toggleFilter(LibraryPreferences::filterStarted) },
+     )
+     val filterBookmarked by screenModel.libraryPreferences.filterBookmarked.collectAsState()
+     TriStateItem(
+         label = stringResource(MR.strings.action_filter_bookmarked),
++        icon = Icons.Outlined.Bookmark,
+         state = filterBookmarked,
+         onClick = { screenModel.toggleFilter(LibraryPreferences::filterBookmarked) },
+     )
+     val filterCompleted by screenModel.libraryPreferences.filterCompleted.collectAsState()
+     TriStateItem(
+         label = stringResource(MR.strings.completed),
++        icon = Icons.Outlined.DoneAll,
+         state = filterCompleted,
+         onClick = { screenModel.toggleFilter(LibraryPreferences::filterCompleted) },
+     )
+@@ -168,6 +184,7 @@ private fun ColumnScope.FilterPage(
+         val filterIntervalCustom by screenModel.libraryPreferences.filterIntervalCustom.collectAsState()
+         TriStateItem(
+             label = stringResource(MR.strings.action_filter_interval_custom),
++        icon = Icons.Outlined.Schedule,
+             state = filterIntervalCustom,
+             onClick = { screenModel.toggleFilter(LibraryPreferences::filterIntervalCustom) },
+         )
+@@ -176,6 +193,7 @@ private fun ColumnScope.FilterPage(
+     val filterLewd by screenModel.libraryPreferences.filterLewd.collectAsState()
+     TriStateItem(
+         label = stringResource(SYMR.strings.lewd),
++        icon = Icons.Outlined.LocalFireDepartment,
+         state = filterLewd,
+         onClick = { screenModel.toggleFilter(LibraryPreferences::filterLewd) },
+     )
+@@ -198,6 +216,7 @@ private fun ColumnScope.FilterPage(
+             val filterTracker by screenModel.libraryPreferences.filterTracking(service.id.toInt()).collectAsState()
+             TriStateItem(
+                 label = stringResource(MR.strings.action_filter_tracked),
++        icon = Icons.Outlined.Sync,
+                 state = filterTracker,
+                 onClick = { screenModel.toggleTracker(service.id.toInt()) },
+             )
+@@ -499,6 +518,9 @@ private fun CategoriesFilter(
+ 
+     Row(
+         modifier = Modifier
++            .padding(horizontal = 12.dp, vertical = 2.dp)
++            .clip(RoundedCornerShape(16.dp))
++            .background(MaterialTheme.colorScheme.surfaceContainerHighest)
+             .clickable(onClick = { libraryPreferences.filterCategories.toggle() })
+             .fillMaxWidth()
+             .padding(horizontal = SettingsItemsPaddings.Horizontal),
 diff --git a/app/src/main/java/eu/kanade/presentation/library/components/CommonMangaItem.kt b/app/src/main/java/eu/kanade/presentation/library/components/CommonMangaItem.kt
 index 5485474..2b6b930 100644
 --- a/app/src/main/java/eu/kanade/presentation/library/components/CommonMangaItem.kt
@@ -815,6 +937,19 @@ index 5485474..2b6b930 100644
                  modifier = Modifier
                      // KMK -->
                      // .alpha(coverAlpha)
+diff --git a/app/src/main/java/eu/kanade/presentation/library/components/LibraryBadges.kt b/app/src/main/java/eu/kanade/presentation/library/components/LibraryBadges.kt
+index 76e2963..a3e2665 100644
+--- a/app/src/main/java/eu/kanade/presentation/library/components/LibraryBadges.kt
++++ b/app/src/main/java/eu/kanade/presentation/library/components/LibraryBadges.kt
+@@ -37,7 +37,7 @@ internal fun DownloadsBadge(count: Long) {
+ @Composable
+ internal fun UnreadBadge(count: Long) {
+     if (count > 0) {
+-        Badge(text = "$count")
++        Badge(text = "$count", emphasized = true)
+     }
+ }
+ 
 diff --git a/app/src/main/java/eu/kanade/presentation/library/components/LibraryContent.kt b/app/src/main/java/eu/kanade/presentation/library/components/LibraryContent.kt
 index 1616db2..60f4c7a 100644
 --- a/app/src/main/java/eu/kanade/presentation/library/components/LibraryContent.kt
@@ -3117,26 +3252,82 @@ index ba2e37e..311499e 100644
 +    <string name="manga_reading_progress">%1$d de %2$d capítulos leídos</string>
 +    <string name="manga_description_title">Descripción</string>
  </resources>
+diff --git a/presentation-core/src/main/java/tachiyomi/presentation/core/components/Badges.kt b/presentation-core/src/main/java/tachiyomi/presentation/core/components/Badges.kt
+index 1a34d7a..c09ef4a 100644
+--- a/presentation-core/src/main/java/tachiyomi/presentation/core/components/Badges.kt
++++ b/presentation-core/src/main/java/tachiyomi/presentation/core/components/Badges.kt
+@@ -39,7 +39,7 @@ fun BadgeGroup(
+     Row(
+         modifier = modifier.clip(shape)
+             // KMK -->
+-            .height(18.dp),
++            .height(22.dp),
+         // KMK <--
+     ) {
+         content()
+@@ -53,6 +53,7 @@ fun Badge(
+     color: Color = MaterialTheme.colorScheme.secondary,
+     textColor: Color = MaterialTheme.colorScheme.onSecondary,
+     shape: Shape = RectangleShape,
++    emphasized: Boolean = false,
+ ) {
+     Text(
+         text = text,
+@@ -61,9 +62,9 @@ fun Badge(
+             .background(color)
+             .padding(horizontal = 3.dp, vertical = 1.dp),
+         color = textColor,
+-        fontWeight = FontWeight.Medium,
++        fontWeight = if (emphasized) FontWeight.ExtraBold else FontWeight.Medium,
+         maxLines = 1,
+-        style = MaterialTheme.typography.bodySmall,
++        style = if (emphasized) MaterialTheme.typography.labelLarge else MaterialTheme.typography.bodySmall,
+     )
+ }
+ 
 diff --git a/presentation-core/src/main/java/tachiyomi/presentation/core/components/SettingsItems.kt b/presentation-core/src/main/java/tachiyomi/presentation/core/components/SettingsItems.kt
-index 3e5da10..ed7e8e0 100644
+index 3e5da10..058e63d 100644
 --- a/presentation-core/src/main/java/tachiyomi/presentation/core/components/SettingsItems.kt
 +++ b/presentation-core/src/main/java/tachiyomi/presentation/core/components/SettingsItems.kt
-@@ -1,5 +1,6 @@
+@@ -1,8 +1,10 @@
  package tachiyomi.presentation.core.components
  
 +import androidx.compose.foundation.background
  import androidx.compose.foundation.clickable
  import androidx.compose.foundation.isSystemInDarkTheme
  import androidx.compose.foundation.layout.Arrangement
-@@ -15,6 +16,7 @@ import androidx.compose.foundation.layout.size
++import androidx.compose.foundation.layout.Box
+ import androidx.compose.foundation.layout.Column
+ import androidx.compose.foundation.layout.FlowRow
+ import androidx.compose.foundation.layout.FlowRowScope
+@@ -15,12 +17,18 @@ import androidx.compose.foundation.layout.size
  import androidx.compose.foundation.lazy.grid.GridCells
  import androidx.compose.foundation.lazy.grid.LazyGridScope
  import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
++import androidx.compose.foundation.shape.CircleShape
 +import androidx.compose.foundation.shape.RoundedCornerShape
  import androidx.compose.material.icons.Icons
  import androidx.compose.material.icons.filled.ArrowDownward
  import androidx.compose.material.icons.filled.ArrowUpward
-@@ -43,6 +45,7 @@ import androidx.compose.runtime.remember
++import androidx.compose.material.icons.rounded.Check
+ import androidx.compose.material.icons.rounded.CheckBox
+ import androidx.compose.material.icons.rounded.CheckBoxOutlineBlank
++import androidx.compose.material.icons.rounded.CheckCircle
+ import androidx.compose.material.icons.rounded.DisabledByDefault
++import androidx.compose.material.icons.rounded.FilterList
++import androidx.compose.material.icons.rounded.RemoveCircle
+ import androidx.compose.material3.Checkbox
+ import androidx.compose.material3.DropdownMenuItem
+ import androidx.compose.material3.ExposedDropdownMenu
+@@ -32,6 +40,7 @@ import androidx.compose.material3.MaterialTheme
+ import androidx.compose.material3.OutlinedTextField
+ import androidx.compose.material3.RadioButton
+ import androidx.compose.material3.Surface
++import androidx.compose.material3.Switch
+ import androidx.compose.material3.Text
+ import androidx.compose.material3.darkColorScheme
+ import androidx.compose.material3.lightColorScheme
+@@ -43,6 +52,7 @@ import androidx.compose.runtime.remember
  import androidx.compose.runtime.setValue
  import androidx.compose.ui.Alignment
  import androidx.compose.ui.Modifier
@@ -3144,15 +3335,101 @@ index 3e5da10..ed7e8e0 100644
  import androidx.compose.ui.graphics.Color
  import androidx.compose.ui.graphics.painter.Painter
  import androidx.compose.ui.graphics.vector.ImageVector
-@@ -344,6 +347,7 @@ fun TriStateItem(
+@@ -151,9 +161,14 @@ fun CheckboxItem(label: String, checked: Boolean, onClick: () -> Unit) {
+     BaseSettingsItem(
+         label = label,
+         widget = {
+-            Checkbox(
++            Switch(
+                 checked = checked,
+                 onCheckedChange = null,
++                thumbContent = if (checked) {
++                    { Icon(Icons.Rounded.Check, contentDescription = null, modifier = Modifier.size(16.dp)) }
++                } else {
++                    null
++                },
+             )
+         },
+         onClick = onClick,
+@@ -341,9 +356,18 @@ fun TriStateItem(
+     state: TriState,
+     enabled: Boolean = true,
+     onClick: ((TriState) -> Unit)?,
++    icon: ImageVector? = null,
  ) {
      Row(
          modifier = Modifier
 +            .settingsCard()
++            .background(
++                when (state) {
++                    TriState.DISABLED -> Color.Transparent
++                    TriState.ENABLED_IS -> MaterialTheme.colorScheme.primaryContainer
++                    TriState.ENABLED_NOT -> MaterialTheme.colorScheme.errorContainer
++                },
++            )
              .clickable(
                  enabled = enabled && onClick != null,
                  onClick = {
-@@ -470,6 +474,7 @@ private fun BaseSettingsItem(
+@@ -363,28 +387,40 @@ fun TriStateItem(
+         horizontalArrangement = Arrangement.spacedBy(MaterialTheme.padding.large),
+     ) {
+         val stateAlpha = if (enabled && onClick != null) 1f else DISABLED_ALPHA
++        val contentColor = when (state) {
++            TriState.DISABLED -> MaterialTheme.colorScheme.onSurface
++            TriState.ENABLED_IS -> MaterialTheme.colorScheme.onPrimaryContainer
++            TriState.ENABLED_NOT -> MaterialTheme.colorScheme.onErrorContainer
++        }.copy(alpha = stateAlpha)
+ 
+-        Icon(
+-            imageVector = when (state) {
+-                TriState.DISABLED -> Icons.Rounded.CheckBoxOutlineBlank
+-                TriState.ENABLED_IS -> Icons.Rounded.CheckBox
+-                TriState.ENABLED_NOT -> Icons.Rounded.DisabledByDefault
+-            },
+-            contentDescription = null,
+-            tint = if (!enabled || state == TriState.DISABLED) {
+-                MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = stateAlpha)
+-            } else {
+-                when (onClick) {
+-                    null -> MaterialTheme.colorScheme.onSurface.copy(alpha = DISABLED_ALPHA)
+-                    else -> MaterialTheme.colorScheme.primary
+-                }
+-            },
+-        )
++        // Filter icon in a tonal circle
++        Box(
++            modifier = Modifier
++                .size(40.dp)
++                .background(contentColor.copy(alpha = 0.12f * stateAlpha), CircleShape),
++            contentAlignment = Alignment.Center,
++        ) {
++            Icon(
++                imageVector = icon ?: Icons.Rounded.FilterList,
++                contentDescription = null,
++                tint = contentColor,
++                modifier = Modifier.size(20.dp),
++            )
++        }
+         Text(
+             text = label,
+-            color = MaterialTheme.colorScheme.onSurface.copy(alpha = stateAlpha),
+-            style = MaterialTheme.typography.bodyMedium,
++            color = contentColor,
++            style = MaterialTheme.typography.titleSmall,
++            modifier = Modifier.weight(1f),
+         )
++        // Included, excluded or off
++        if (state != TriState.DISABLED) {
++            Icon(
++                imageVector = if (state == TriState.ENABLED_IS) Icons.Rounded.CheckCircle else Icons.Rounded.RemoveCircle,
++                contentDescription = null,
++                tint = contentColor,
++            )
++        }
+     }
+ }
+ 
+@@ -470,6 +506,7 @@ private fun BaseSettingsItem(
  ) {
      Row(
          modifier = Modifier
@@ -3160,7 +3437,7 @@ index 3e5da10..ed7e8e0 100644
              .clickable(onClick = onClick)
              .fillMaxWidth()
              .padding(
-@@ -486,3 +491,10 @@ private fun BaseSettingsItem(
+@@ -486,3 +523,10 @@ private fun BaseSettingsItem(
          )
      }
  }
