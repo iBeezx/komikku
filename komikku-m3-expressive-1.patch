@@ -670,7 +670,7 @@ index eece59f..8cfb8b2 100644
              .selectedBackground(selected)
              .combinedClickable(
 diff --git a/app/src/main/java/eu/kanade/presentation/library/LibrarySettingsDialog.kt b/app/src/main/java/eu/kanade/presentation/library/LibrarySettingsDialog.kt
-index ff46086..3f7ea29 100644
+index ff46086..39f7ade 100644
 --- a/app/src/main/java/eu/kanade/presentation/library/LibrarySettingsDialog.kt
 +++ b/app/src/main/java/eu/kanade/presentation/library/LibrarySettingsDialog.kt
 @@ -1,6 +1,7 @@
@@ -756,7 +756,7 @@ index ff46086..3f7ea29 100644
              state = filterIntervalCustom,
              onClick = { screenModel.toggleFilter(LibraryPreferences::filterIntervalCustom) },
          )
-@@ -176,6 +194,7 @@ private fun ColumnScope.FilterPage(
+@@ -176,17 +194,12 @@ private fun ColumnScope.FilterPage(
      val filterLewd by screenModel.libraryPreferences.filterLewd.collectAsState()
      TriStateItem(
          label = stringResource(SYMR.strings.lewd),
@@ -764,7 +764,18 @@ index ff46086..3f7ea29 100644
          state = filterLewd,
          onClick = { screenModel.toggleFilter(LibraryPreferences::filterLewd) },
      )
-@@ -198,6 +217,7 @@ private fun ColumnScope.FilterPage(
+     // SY <--
+ 
+-    // KMK -->
+-    CategoriesFilter(
+-        libraryPreferences = screenModel.libraryPreferences,
+-        categories = categories,
+-    )
+-    // KMK <--
+ 
+     val trackers by screenModel.trackersFlow.collectAsState()
+     when (trackers.size) {
+@@ -198,6 +211,7 @@ private fun ColumnScope.FilterPage(
              val filterTracker by screenModel.libraryPreferences.filterTracking(service.id.toInt()).collectAsState()
              TriStateItem(
                  label = stringResource(MR.strings.action_filter_tracked),
@@ -772,7 +783,7 @@ index ff46086..3f7ea29 100644
                  state = filterTracker,
                  onClick = { screenModel.toggleTracker(service.id.toInt()) },
              )
-@@ -499,8 +519,12 @@ private fun CategoriesFilter(
+@@ -499,8 +513,12 @@ private fun CategoriesFilter(
  
      Row(
          modifier = Modifier
