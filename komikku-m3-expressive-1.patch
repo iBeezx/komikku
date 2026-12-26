@@ -678,11 +678,18 @@ index a45583f..93808c6 100644
          Row(
              modifier = Modifier.fillMaxWidth(),
 diff --git a/app/src/main/java/eu/kanade/presentation/more/MoreScreen.kt b/app/src/main/java/eu/kanade/presentation/more/MoreScreen.kt
-index 6506e6d..5db288e 100644
+index 6506e6d..a215e28 100644
 --- a/app/src/main/java/eu/kanade/presentation/more/MoreScreen.kt
 +++ b/app/src/main/java/eu/kanade/presentation/more/MoreScreen.kt
-@@ -8,8 +8,10 @@ import androidx.compose.foundation.layout.Arrangement
+@@ -4,12 +4,17 @@ import androidx.compose.animation.graphics.res.animatedVectorResource
+ import androidx.compose.animation.graphics.res.rememberAnimatedVectorPainter
+ import androidx.compose.animation.graphics.vector.AnimatedImageVector
+ import androidx.compose.foundation.border
++import androidx.compose.foundation.interaction.MutableInteractionSource
+ import androidx.compose.foundation.layout.Arrangement
++import androidx.compose.foundation.layout.Column
  import androidx.compose.foundation.layout.Row
++import androidx.compose.foundation.layout.RowScope
  import androidx.compose.foundation.layout.Spacer
  import androidx.compose.foundation.layout.fillMaxWidth
 +import androidx.compose.foundation.layout.height
@@ -692,7 +699,24 @@ index 6506e6d..5db288e 100644
  import androidx.compose.material.icons.Icons
  import androidx.compose.material.icons.automirrored.outlined.HelpOutline
  import androidx.compose.material.icons.automirrored.outlined.Label
-@@ -96,16 +98,19 @@ fun MoreScreen(
+@@ -32,13 +37,16 @@ import androidx.compose.runtime.Composable
+ import androidx.compose.runtime.remember
+ import androidx.compose.ui.Alignment
+ import androidx.compose.ui.Modifier
++import androidx.compose.ui.graphics.vector.ImageVector
+ import androidx.compose.ui.platform.LocalContext
+ import androidx.compose.ui.platform.LocalUriHandler
++import androidx.compose.ui.text.style.TextAlign
+ import androidx.compose.ui.tooling.preview.PreviewLightDark
+ import androidx.compose.ui.unit.dp
+ import eu.kanade.presentation.more.settings.widget.SwitchPreferenceWidget
+ import eu.kanade.presentation.more.settings.widget.TextPreferenceWidget
+ import eu.kanade.presentation.theme.TachiyomiPreviewTheme
++import eu.kanade.presentation.util.pressScale
+ import eu.kanade.tachiyomi.R
+ import eu.kanade.tachiyomi.ui.more.DownloadQueueState
+ import eu.kanade.tachiyomi.util.system.openInBrowser
+@@ -96,16 +104,19 @@ fun MoreScreen(
                  LogoHeader()
              }
              item {
@@ -714,7 +738,7 @@ index 6506e6d..5db288e 100644
                      title = stringResource(MR.strings.pref_incognito_mode),
                      subtitle = stringResource(MR.strings.pref_incognito_mode_summary),
                      // KMK -->
-@@ -117,34 +122,40 @@ fun MoreScreen(
+@@ -117,34 +128,52 @@ fun MoreScreen(
                      checked = incognitoMode,
                      onCheckedChanged = onIncognitoModeChange,
                  )
@@ -723,6 +747,18 @@ index 6506e6d..5db288e 100644
  
 -            item { HorizontalDivider() }
 +            item { Spacer(Modifier.height(12.dp)) }
++
++            // Quick access tiles
++            item {
++                Row(
++                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 2.dp),
++                    horizontalArrangement = Arrangement.spacedBy(8.dp),
++                ) {
++                    QuickTile(stringResource(MR.strings.categories), Icons.AutoMirrored.Outlined.Label, onClickCategories)
++                    QuickTile(stringResource(MR.strings.label_stats), Icons.Outlined.QueryStats, onClickStats)
++                    QuickTile(stringResource(MR.strings.label_data_storage), Icons.Outlined.Storage, onClickDataAndStorage)
++                }
++            }
  
              // SY -->
              if (!showNavUpdates) {
@@ -759,30 +795,24 @@ index 6506e6d..5db288e 100644
                      title = stringResource(MR.strings.label_download_queue),
                      subtitle = when (downloadQueueState) {
                          DownloadQueueState.Stopped -> null
-@@ -170,73 +181,90 @@ fun MoreScreen(
+@@ -170,73 +199,63 @@ fun MoreScreen(
                      icon = Icons.Outlined.GetApp,
                      onPreferenceClick = onClickDownloadQueue,
                  )
-+}
-             }
-             item {
+-            }
+-            item {
 -                TextPreferenceWidget(
-+                MoreCard {
-+TextPreferenceWidget(
-                     title = stringResource(MR.strings.categories),
-                     icon = Icons.AutoMirrored.Outlined.Label,
-                     onPreferenceClick = onClickCategories,
-                 )
-+}
-             }
-             item {
+-                    title = stringResource(MR.strings.categories),
+-                    icon = Icons.AutoMirrored.Outlined.Label,
+-                    onPreferenceClick = onClickCategories,
+-                )
+-            }
+-            item {
 -                TextPreferenceWidget(
-+                MoreCard {
-+TextPreferenceWidget(
-                     title = stringResource(MR.strings.label_stats),
-                     icon = Icons.Outlined.QueryStats,
-                     onPreferenceClick = onClickStats,
-                 )
+-                    title = stringResource(MR.strings.label_stats),
+-                    icon = Icons.Outlined.QueryStats,
+-                    onPreferenceClick = onClickStats,
+-                )
 +}
              }
              // KMK -->
@@ -797,16 +827,13 @@ index 6506e6d..5db288e 100644
 +}
              }
              // KMK <--
-             item {
+-            item {
 -                TextPreferenceWidget(
-+                MoreCard {
-+TextPreferenceWidget(
-                     title = stringResource(MR.strings.label_data_storage),
-                     icon = Icons.Outlined.Storage,
-                     onPreferenceClick = onClickDataAndStorage,
-                 )
-+}
-             }
+-                    title = stringResource(MR.strings.label_data_storage),
+-                    icon = Icons.Outlined.Storage,
+-                    onPreferenceClick = onClickDataAndStorage,
+-                )
+-            }
              // SY -->
              // KMK -->
              if (exhPreferences.isHentaiEnabled.get() || delegateSourcePreferences.delegateSources.get()) {
@@ -859,10 +886,39 @@ index 6506e6d..5db288e 100644
              }
              // KMK -->
              item {
-@@ -247,6 +275,17 @@ fun MoreScreen(
+@@ -247,6 +266,46 @@ fun MoreScreen(
      }
  }
  
++@Composable
++private fun RowScope.QuickTile(title: String, icon: ImageVector, onClick: () -> Unit) {
++    val interactionSource = remember { MutableInteractionSource() }
++    Surface(
++        onClick = onClick,
++        modifier = Modifier
++            .weight(1f)
++            .pressScale(interactionSource),
++        shape = RoundedCornerShape(24.dp),
++        color = MaterialTheme.colorScheme.secondaryContainer,
++        interactionSource = interactionSource,
++    ) {
++        Column(
++            modifier = Modifier.padding(horizontal = 8.dp, vertical = 16.dp),
++            horizontalAlignment = Alignment.CenterHorizontally,
++        ) {
++            Icon(imageVector = icon, contentDescription = null)
++            Spacer(Modifier.height(8.dp))
++            Text(
++                text = title,
++                style = MaterialTheme.typography.labelMedium,
++                textAlign = TextAlign.Center,
++                minLines = 2,
++                maxLines = 2,
++            )
++        }
++    }
++}
++
 +@Composable
 +private fun MoreCard(content: @Composable () -> Unit) {
 +    Surface(
@@ -1297,6 +1353,59 @@ index 44bd792..f7b3fa2 100644
                      horizontal = MaterialTheme.padding.medium,
                  ),
              verticalAlignment = Alignment.CenterVertically,
+diff --git a/app/src/main/java/eu/kanade/presentation/util/Navigator.kt b/app/src/main/java/eu/kanade/presentation/util/Navigator.kt
+index 8c17e50..cf8ceb8 100644
+--- a/app/src/main/java/eu/kanade/presentation/util/Navigator.kt
++++ b/app/src/main/java/eu/kanade/presentation/util/Navigator.kt
+@@ -4,10 +4,20 @@ import androidx.activity.compose.BackHandler
+ import androidx.compose.animation.AnimatedContent
+ import androidx.compose.animation.AnimatedContentTransitionScope
+ import androidx.compose.animation.ContentTransform
++import androidx.compose.animation.core.spring
++import androidx.compose.animation.core.tween
++import androidx.compose.animation.fadeIn
++import androidx.compose.animation.fadeOut
++import androidx.compose.animation.scaleIn
++import androidx.compose.animation.scaleOut
++import androidx.compose.animation.slideInHorizontally
++import androidx.compose.animation.slideOutHorizontally
++import androidx.compose.animation.togetherWith
+ import androidx.compose.runtime.Composable
+ import androidx.compose.runtime.ProvidableCompositionLocal
+ import androidx.compose.runtime.staticCompositionLocalOf
+ import androidx.compose.ui.Modifier
++import androidx.compose.ui.unit.IntOffset
+ import cafe.adriel.voyager.core.model.ScreenModel
+ import cafe.adriel.voyager.core.model.ScreenModelStore
+ import cafe.adriel.voyager.core.screen.Screen
+@@ -65,14 +75,22 @@ fun DefaultNavigatorScreenTransition(
+     navigator: Navigator,
+     modifier: Modifier = Modifier,
+ ) {
+-    val slideDistance = rememberSlideDistance()
+     ScreenTransition(
+         navigator = navigator,
+         transition = {
+-            materialSharedAxisX(
+-                forward = navigator.lastEvent != StackEvent.Pop,
+-                slideDistance = slideDistance,
+-            )
++            // Springy slide and zoom, mirrored when going back
++            val direction = if (navigator.lastEvent != StackEvent.Pop) 1 else -1
++            val slide = spring<IntOffset>(dampingRatio = 0.8f, stiffness = 300f)
++            val zoom = spring<Float>(dampingRatio = 0.7f, stiffness = 300f)
++            (
++                slideInHorizontally(slide) { direction * it / 3 } +
++                    scaleIn(zoom, initialScale = 0.85f) +
++                    fadeIn(tween(220))
++                ) togetherWith (
++                slideOutHorizontally(slide) { -direction * it / 4 } +
++                    scaleOut(zoom, targetScale = 0.9f) +
++                    fadeOut(tween(150))
++                )
+         },
+         modifier = modifier,
+     )
 diff --git a/app/src/main/java/eu/kanade/presentation/util/PressScale.kt b/app/src/main/java/eu/kanade/presentation/util/PressScale.kt
 new file mode 100644
 index 0000000..b45a442
@@ -1336,10 +1445,20 @@ index 0000000..b45a442
 +    }
 +}
 diff --git a/app/src/main/java/eu/kanade/tachiyomi/ui/home/HomeScreen.kt b/app/src/main/java/eu/kanade/tachiyomi/ui/home/HomeScreen.kt
-index 353c21e..4c03e3a 100644
+index 353c21e..9908472 100644
 --- a/app/src/main/java/eu/kanade/tachiyomi/ui/home/HomeScreen.kt
 +++ b/app/src/main/java/eu/kanade/tachiyomi/ui/home/HomeScreen.kt
-@@ -7,16 +7,19 @@ import androidx.compose.animation.expandVertically
+@@ -3,20 +3,29 @@ package eu.kanade.tachiyomi.ui.home
+ import androidx.activity.compose.BackHandler
+ import androidx.compose.animation.AnimatedContent
+ import androidx.compose.animation.AnimatedVisibility
++import androidx.compose.animation.core.Animatable
++import androidx.compose.animation.core.spring
++import androidx.compose.animation.core.tween
+ import androidx.compose.animation.expandVertically
++import androidx.compose.animation.fadeIn
++import androidx.compose.animation.fadeOut
++import androidx.compose.animation.scaleIn
  import androidx.compose.animation.shrinkVertically
  import androidx.compose.animation.togetherWith
  import androidx.compose.foundation.layout.Box
@@ -1361,11 +1480,12 @@ index 353c21e..4c03e3a 100644
  import androidx.compose.material3.Text
  import androidx.compose.runtime.Composable
  import androidx.compose.runtime.CompositionLocalProvider
-@@ -26,9 +29,11 @@ import androidx.compose.runtime.produceState
+@@ -26,9 +35,12 @@ import androidx.compose.runtime.produceState
  import androidx.compose.runtime.remember
  import androidx.compose.runtime.rememberCoroutineScope
  import androidx.compose.ui.Modifier
 +import androidx.compose.ui.graphics.Color
++import androidx.compose.ui.graphics.graphicsLayer
  import androidx.compose.ui.semantics.contentDescription
  import androidx.compose.ui.semantics.semantics
  import androidx.compose.ui.text.style.TextOverflow
@@ -1373,7 +1493,7 @@ index 353c21e..4c03e3a 100644
  import androidx.compose.ui.util.fastFilter
  import androidx.compose.ui.util.fastForEach
  import cafe.adriel.voyager.navigator.LocalNavigator
-@@ -58,7 +63,6 @@ import soup.compose.material.motion.animation.materialFadeThroughIn
+@@ -58,7 +70,6 @@ import soup.compose.material.motion.animation.materialFadeThroughIn
  import soup.compose.material.motion.animation.materialFadeThroughOut
  import tachiyomi.domain.library.service.LibraryPreferences
  import tachiyomi.i18n.MR
@@ -1381,7 +1501,7 @@ index 353c21e..4c03e3a 100644
  import tachiyomi.presentation.core.components.material.NavigationRail
  import tachiyomi.presentation.core.components.material.Scaffold
  import tachiyomi.presentation.core.i18n.pluralStringResource
-@@ -128,14 +132,27 @@ object HomeScreen : Screen() {
+@@ -128,14 +139,27 @@ object HomeScreen : Screen() {
                                  enter = expandVertically(),
                                  exit = shrinkVertically(),
                              ) {
@@ -1417,7 +1537,20 @@ index 353c21e..4c03e3a 100644
                                  }
                              }
                          }
-@@ -211,7 +228,7 @@ object HomeScreen : Screen() {
+@@ -150,8 +174,10 @@ object HomeScreen : Screen() {
+                         AnimatedContent(
+                             targetState = tabNavigator.current,
+                             transitionSpec = {
+-                                materialFadeThroughIn(initialScale = 1f, durationMillis = TabFadeDuration) togetherWith
+-                                    materialFadeThroughOut(durationMillis = TabFadeDuration)
++                                (
++                                    fadeIn(tween(220)) +
++                                        scaleIn(spring(dampingRatio = 0.6f, stiffness = 300f), initialScale = 0.9f)
++                                    ) togetherWith fadeOut(tween(90))
+                             },
+                             label = "tabContent",
+                             contentKey = { it.key },
+@@ -211,7 +237,7 @@ object HomeScreen : Screen() {
      }
  
      @Composable
@@ -1426,7 +1559,7 @@ index 353c21e..4c03e3a 100644
          tab: eu.kanade.presentation.util.Tab,
          // SY -->
          alwaysShowLabel: Boolean,
-@@ -221,7 +238,7 @@ object HomeScreen : Screen() {
+@@ -221,7 +247,7 @@ object HomeScreen : Screen() {
          val navigator = LocalNavigator.currentOrThrow
          val scope = rememberCoroutineScope()
          val selected = tabNavigator.current::class == tab::class
@@ -1435,7 +1568,7 @@ index 353c21e..4c03e3a 100644
              selected = selected,
              onClick = {
                  if (!selected) {
-@@ -231,15 +248,8 @@ object HomeScreen : Screen() {
+@@ -231,15 +257,8 @@ object HomeScreen : Screen() {
                  }
              },
              icon = { NavigationIconItem(tab) },
@@ -1453,6 +1586,27 @@ index 353c21e..4c03e3a 100644
          )
      }
  
+@@ -278,7 +297,20 @@ object HomeScreen : Screen() {
+ 
+     @Composable
+     private fun NavigationIconItem(tab: eu.kanade.presentation.util.Tab) {
++        // The icon pops when its tab gets selected
++        val selected = LocalTabNavigator.current.current::class == tab::class
++        val iconScale = remember { Animatable(1f) }
++        LaunchedEffect(selected) {
++            if (selected) {
++                iconScale.snapTo(0.5f)
++                iconScale.animateTo(1f, spring(dampingRatio = 0.35f, stiffness = 400f))
++            }
++        }
+         BadgedBox(
++            modifier = Modifier.graphicsLayer {
++                scaleX = iconScale.value
++                scaleY = iconScale.value
++            },
+             badge = {
+                 when {
+                     tab is UpdatesTab -> {
 diff --git a/presentation-core/src/main/java/tachiyomi/presentation/core/components/material/PullRefresh.kt b/presentation-core/src/main/java/tachiyomi/presentation/core/components/material/PullRefresh.kt
 index 08b10cd..5b0ccdc 100644
 --- a/presentation-core/src/main/java/tachiyomi/presentation/core/components/material/PullRefresh.kt
