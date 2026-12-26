@@ -30,14 +30,160 @@ index 5748bab..d5ecb38 100644
              .combinedClickable(
                  onClick = onClickItem,
                  onLongClick = onLongClickItem,
+diff --git a/app/src/main/java/eu/kanade/presentation/components/AppBar.kt b/app/src/main/java/eu/kanade/presentation/components/AppBar.kt
+index b3b17ae..1cc2eab 100644
+--- a/app/src/main/java/eu/kanade/presentation/components/AppBar.kt
++++ b/app/src/main/java/eu/kanade/presentation/components/AppBar.kt
+@@ -1,13 +1,20 @@
+ package eu.kanade.presentation.components
+ 
++import androidx.compose.animation.core.animateFloatAsState
++import androidx.compose.foundation.background
+ import androidx.compose.foundation.basicMarquee
+ import androidx.compose.foundation.interaction.MutableInteractionSource
++import androidx.compose.foundation.interaction.collectIsPressedAsState
++import androidx.compose.foundation.layout.Arrangement
+ import androidx.compose.foundation.layout.Box
+ import androidx.compose.foundation.layout.Column
+ import androidx.compose.foundation.layout.Row
+ import androidx.compose.foundation.layout.RowScope
+ import androidx.compose.foundation.layout.fillMaxWidth
++import androidx.compose.foundation.layout.height
++import androidx.compose.foundation.layout.padding
+ import androidx.compose.foundation.layout.size
++import androidx.compose.foundation.shape.CircleShape
+ import androidx.compose.foundation.text.BasicTextField
+ import androidx.compose.foundation.text.KeyboardOptions
+ import androidx.compose.foundation.text.input.TextFieldLineLimits
+@@ -21,9 +28,11 @@ import androidx.compose.material.icons.outlined.Search
+ import androidx.compose.material3.DropdownMenuItem
+ import androidx.compose.material3.Icon
+ import androidx.compose.material3.IconButton
++import androidx.compose.material3.LargeFlexibleTopAppBar
+ import androidx.compose.material3.LocalContentColor
+ import androidx.compose.material3.MaterialTheme
+ import androidx.compose.material3.PlainTooltip
++import androidx.compose.material3.Surface
+ import androidx.compose.material3.Text
+ import androidx.compose.material3.TextFieldDefaults
+ import androidx.compose.material3.TooltipAnchorPosition
+@@ -49,6 +58,7 @@ import androidx.compose.ui.focus.FocusRequester
+ import androidx.compose.ui.focus.focusRequester
+ import androidx.compose.ui.graphics.Color
+ import androidx.compose.ui.graphics.SolidColor
++import androidx.compose.ui.graphics.graphicsLayer
+ import androidx.compose.ui.graphics.vector.ImageVector
+ import androidx.compose.ui.input.InputMode
+ import androidx.compose.ui.platform.LocalFocusManager
+@@ -322,7 +332,20 @@ fun SearchToolbar(
+     actions: @Composable RowScope.() -> Unit = {},
+     scrollBehavior: TopAppBarScrollBehavior? = null,
+     interactionSource: MutableInteractionSource = remember { MutableInteractionSource() },
++    searchPill: Boolean = false,
+ ) {
++    // Main screens show a large collapsing title with a search pill under it
++    if (searchPill && searchEnabled && searchQuery == null && navigateUp == null) {
++        LargeTitleSearchBar(
++            titleContent = titleContent,
++            onClickSearch = { onChangeSearchQuery("") },
++            actions = actions,
++            scrollBehavior = scrollBehavior,
++            modifier = modifier,
++        )
++        return
++    }
++
+     val focusRequester = remember { FocusRequester() }
+     // KMK -->
+     // Komikku's helper also ignores late echoes of what this field sent, so a screen model catching up
+@@ -474,7 +497,7 @@ fun SearchToolbar(
+             key("actions") { actions() }
+         },
+         isActionMode = false,
+-        scrollBehavior = scrollBehavior,
++        scrollBehavior = scrollBehavior.takeUnless { searchPill },
+     )
+ }
+ 
+@@ -515,3 +538,69 @@ sealed interface AppBar {
+         val onClick: () -> Unit,
+     ) : AppBarAction
+ }
++
++@Composable
++private fun LargeTitleSearchBar(
++    titleContent: @Composable () -> Unit,
++    onClickSearch: () -> Unit,
++    actions: @Composable RowScope.() -> Unit,
++    scrollBehavior: TopAppBarScrollBehavior?,
++    modifier: Modifier = Modifier,
++) {
++    Column(modifier = modifier.background(MaterialTheme.colorScheme.background)) {
++        LargeFlexibleTopAppBar(
++            title = titleContent,
++            actions = actions,
++            colors = TopAppBarDefaults.topAppBarColors(
++                containerColor = MaterialTheme.colorScheme.background,
++                scrolledContainerColor = MaterialTheme.colorScheme.background,
++            ),
++            scrollBehavior = scrollBehavior,
++        )
++        SearchPill(onClick = onClickSearch)
++    }
++}
++
++@Composable
++private fun SearchPill(onClick: () -> Unit) {
++    val interactionSource = remember { MutableInteractionSource() }
++    val isPressed by interactionSource.collectIsPressedAsState()
++    val scale by animateFloatAsState(
++        targetValue = if (isPressed) 0.985f else 1f,
++        animationSpec = MaterialTheme.motionScheme.fastSpatialSpec(),
++        label = "searchPillScale",
++    )
++    Surface(
++        onClick = onClick,
++        shape = CircleShape,
++        color = MaterialTheme.colorScheme.surfaceContainer,
++        shadowElevation = 2.dp,
++        interactionSource = interactionSource,
++        modifier = Modifier
++            .fillMaxWidth()
++            .padding(start = 16.dp, end = 16.dp, bottom = 8.dp)
++            .height(52.dp)
++            .graphicsLayer {
++                scaleX = scale
++                scaleY = scale
++            },
++    ) {
++        Row(
++            modifier = Modifier.padding(horizontal = 20.dp),
++            horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
++            verticalAlignment = Alignment.CenterVertically,
++        ) {
++            Icon(
++                imageVector = Icons.Outlined.Search,
++                contentDescription = null,
++                modifier = Modifier.size(20.dp),
++            )
++            Text(
++                text = stringResource(MR.strings.action_search_hint),
++                style = MaterialTheme.typography.bodyLarge,
++                maxLines = 1,
++                overflow = TextOverflow.Ellipsis,
++            )
++        }
++    }
++}
 diff --git a/app/src/main/java/eu/kanade/presentation/components/PillTabRow.kt b/app/src/main/java/eu/kanade/presentation/components/PillTabRow.kt
 new file mode 100644
-index 0000000..5fdc3ae
+index 0000000..10d14a5
 --- /dev/null
 +++ b/app/src/main/java/eu/kanade/presentation/components/PillTabRow.kt
-@@ -0,0 +1,64 @@
+@@ -0,0 +1,73 @@
 +package eu.kanade.presentation.components
 +
++import androidx.compose.animation.animateColorAsState
 +import androidx.compose.foundation.layout.Arrangement
 +import androidx.compose.foundation.layout.Box
 +import androidx.compose.foundation.layout.PaddingValues
@@ -50,11 +196,13 @@ index 0000000..5fdc3ae
 +import androidx.compose.material3.Surface
 +import androidx.compose.runtime.Composable
 +import androidx.compose.runtime.LaunchedEffect
++import androidx.compose.runtime.getValue
 +import androidx.compose.ui.Modifier
++import androidx.compose.ui.graphics.Color
 +import androidx.compose.ui.unit.dp
 +import tachiyomi.presentation.core.components.material.TabText
 +
-+/** Scrollable row of pill shaped tabs, shared by Library and Browse */
++/** Scrollable tabs inside a single rounded container, shared by Library and Browse */
 +@Composable
 +fun PillTabRow(
 +    titles: List<String>,
@@ -68,43 +216,57 @@ index 0000000..5fdc3ae
 +        // Keep the previous tab partly in view
 +        listState.animateScrollToItem((selectedIndex - 1).coerceAtLeast(0))
 +    }
-+    LazyRow(
-+        state = listState,
-+        modifier = modifier.fillMaxWidth(),
-+        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 4.dp),
-+        horizontalArrangement = Arrangement.spacedBy(8.dp),
++    Surface(
++        modifier = modifier
++            .fillMaxWidth()
++            .padding(horizontal = 16.dp, vertical = 4.dp),
++        shape = CircleShape,
++        color = MaterialTheme.colorScheme.surfaceContainer,
 +    ) {
-+        items(titles.size) { index ->
-+            val selected = index == selectedIndex
-+            Surface(
-+                selected = selected,
-+                onClick = { onClick(index) },
-+                shape = CircleShape,
-+                color = if (selected) {
-+                    MaterialTheme.colorScheme.secondaryContainer
-+                } else {
-+                    MaterialTheme.colorScheme.surfaceContainer
-+                },
-+                contentColor = if (selected) {
-+                    MaterialTheme.colorScheme.onSecondaryContainer
-+                } else {
-+                    MaterialTheme.colorScheme.onSurface
-+                },
-+            ) {
-+                Box(
-+                    modifier = Modifier.padding(horizontal = 20.dp, vertical = 10.dp),
++        LazyRow(
++            state = listState,
++            contentPadding = PaddingValues(4.dp),
++            horizontalArrangement = Arrangement.spacedBy(4.dp),
++        ) {
++            items(titles.size) { index ->
++                val selected = index == selectedIndex
++                val color by animateColorAsState(
++                    targetValue = if (selected) MaterialTheme.colorScheme.secondaryContainer else Color.Transparent,
++                    animationSpec = MaterialTheme.motionScheme.defaultEffectsSpec(),
++                    label = "tabColor",
++                )
++                Surface(
++                    selected = selected,
++                    onClick = { onClick(index) },
++                    shape = CircleShape,
++                    color = color,
++                    contentColor = if (selected) {
++                        MaterialTheme.colorScheme.onSecondaryContainer
++                    } else {
++                        MaterialTheme.colorScheme.onSurfaceVariant
++                    },
 +                ) {
-+                    TabText(text = titles[index], badgeCount = badges[index])
++                    Box(modifier = Modifier.padding(horizontal = 18.dp, vertical = 10.dp)) {
++                        TabText(text = titles[index], badgeCount = badges[index])
++                    }
 +                }
 +            }
 +        }
 +    }
 +}
 diff --git a/app/src/main/java/eu/kanade/presentation/components/TabbedScreen.kt b/app/src/main/java/eu/kanade/presentation/components/TabbedScreen.kt
-index 5799bcf..a13615d 100644
+index 5799bcf..aaefb94 100644
 --- a/app/src/main/java/eu/kanade/presentation/components/TabbedScreen.kt
 +++ b/app/src/main/java/eu/kanade/presentation/components/TabbedScreen.kt
-@@ -99,19 +99,13 @@ fun TabbedScreen(
+@@ -1,5 +1,7 @@
+ package eu.kanade.presentation.components
+ 
++import androidx.compose.animation.core.FastOutSlowInEasing
++import androidx.compose.animation.core.tween
+ import androidx.compose.foundation.layout.Column
+ import androidx.compose.foundation.layout.PaddingValues
+ import androidx.compose.foundation.layout.calculateEndPadding
+@@ -99,19 +101,13 @@ fun TabbedScreen(
                  end = contentPadding.calculateEndPadding(LocalLayoutDirection.current),
              ),
          ) {
@@ -114,7 +276,7 @@ index 5799bcf..a13615d 100644
 +                titles = tabs.map { stringResource(it.titleRes) },
 +                badges = tabs.map { it.badgeNumber },
 +                selectedIndex = state.targetPage,
-+                onClick = { scope.launch { state.animateScrollToPage(it) } },
++                onClick = { scope.launch { state.animateScrollToPage(it, animationSpec = tween(240, easing = FastOutSlowInEasing)) } },
                  modifier = Modifier.zIndex(1f),
 -            ) {
 -                tabs.forEachIndexed { index, tab ->
@@ -130,6 +292,40 @@ index 5799bcf..a13615d 100644
  
              HorizontalPager(
                  modifier = Modifier.fillMaxSize(),
+diff --git a/app/src/main/java/eu/kanade/presentation/history/HistoryScreen.kt b/app/src/main/java/eu/kanade/presentation/history/HistoryScreen.kt
+index e82e910..1eb6133 100644
+--- a/app/src/main/java/eu/kanade/presentation/history/HistoryScreen.kt
++++ b/app/src/main/java/eu/kanade/presentation/history/HistoryScreen.kt
+@@ -15,6 +15,8 @@ import androidx.compose.material3.MaterialTheme
+ import androidx.compose.material3.SnackbarHost
+ import androidx.compose.material3.SnackbarHostState
+ import androidx.compose.material3.Text
++import androidx.compose.material3.TopAppBarDefaults
++import androidx.compose.material3.rememberTopAppBarState
+ import androidx.compose.runtime.Composable
+ import androidx.compose.runtime.remember
+ import androidx.compose.ui.Modifier
+@@ -66,6 +68,12 @@ fun HistoryScreen(
+     // KMK <--
+ 
+     Scaffold(
++        // Lets the large title collapse while scrolling
++        topBarScrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior(
++                rememberTopAppBarState(),
++                // Only the large title collapses, not the search field or the selection bar
++                canScroll = { state.searchQuery == null && !state.selectionMode },
++            ),
+         topBar = { scrollBehavior ->
+             // KMK -->
+             when {
+@@ -78,6 +86,7 @@ fun HistoryScreen(
+                 )
+                 // KMK <--
+                 else -> SearchToolbar(
++     searchPill = true,
+                     titleContent = { AppBarTitle(stringResource(MR.strings.history)) },
+                     searchQuery = state.searchQuery,
+                     onChangeSearchQuery = onSearchQueryChange,
 diff --git a/app/src/main/java/eu/kanade/presentation/history/components/HistoryItem.kt b/app/src/main/java/eu/kanade/presentation/history/components/HistoryItem.kt
 index eece59f..8cfb8b2 100644
 --- a/app/src/main/java/eu/kanade/presentation/history/components/HistoryItem.kt
@@ -314,6 +510,27 @@ index 5485474..2b1f731 100644
                  modifier = Modifier
                      // KMK -->
                      // .alpha(coverAlpha)
+diff --git a/app/src/main/java/eu/kanade/presentation/library/components/LibraryContent.kt b/app/src/main/java/eu/kanade/presentation/library/components/LibraryContent.kt
+index 1616db2..be922cd 100644
+--- a/app/src/main/java/eu/kanade/presentation/library/components/LibraryContent.kt
++++ b/app/src/main/java/eu/kanade/presentation/library/components/LibraryContent.kt
+@@ -1,5 +1,7 @@
+ package eu.kanade.presentation.library.components
+ 
++import androidx.compose.animation.core.FastOutSlowInEasing
++import androidx.compose.animation.core.tween
+ import androidx.compose.foundation.layout.Column
+ import androidx.compose.foundation.layout.PaddingValues
+ import androidx.compose.foundation.layout.calculateEndPadding
+@@ -81,7 +83,7 @@ fun LibraryContent(
+                 getItemCountForCategory = getItemCountForCategory,
+                 onTabItemClick = {
+                     scope.launch {
+-                        pagerState.animateScrollToPage(it)
++                        pagerState.animateScrollToPage(it, animationSpec = tween(240, easing = FastOutSlowInEasing))
+                     }
+                 },
+             )
 diff --git a/app/src/main/java/eu/kanade/presentation/library/components/LibraryTabs.kt b/app/src/main/java/eu/kanade/presentation/library/components/LibraryTabs.kt
 index 6aa87a0..cbc3b1c 100644
 --- a/app/src/main/java/eu/kanade/presentation/library/components/LibraryTabs.kt
@@ -378,8 +595,20 @@ index 6aa87a0..cbc3b1c 100644
 +        )
      }
  }
+diff --git a/app/src/main/java/eu/kanade/presentation/library/components/LibraryToolbar.kt b/app/src/main/java/eu/kanade/presentation/library/components/LibraryToolbar.kt
+index 98a403f..33c76a3 100644
+--- a/app/src/main/java/eu/kanade/presentation/library/components/LibraryToolbar.kt
++++ b/app/src/main/java/eu/kanade/presentation/library/components/LibraryToolbar.kt
+@@ -115,6 +115,7 @@ private fun LibraryRegularToolbar(
+         },
+         searchQuery = searchQuery,
+         onChangeSearchQuery = onSearchQueryChange,
++        searchPill = true,
+         actions = {
+             val filterTint = if (hasFilters) MaterialTheme.colorScheme.active else LocalContentColor.current
+             AppBarActions(
 diff --git a/app/src/main/java/eu/kanade/presentation/manga/MangaScreen.kt b/app/src/main/java/eu/kanade/presentation/manga/MangaScreen.kt
-index 0e0d1f5..2ec2ac1 100644
+index 0e0d1f5..e2c1af8 100644
 --- a/app/src/main/java/eu/kanade/presentation/manga/MangaScreen.kt
 +++ b/app/src/main/java/eu/kanade/presentation/manga/MangaScreen.kt
 @@ -22,6 +22,7 @@ import androidx.compose.foundation.lazy.LazyListScope
@@ -390,15 +619,6 @@ index 0e0d1f5..2ec2ac1 100644
  import androidx.compose.foundation.verticalScroll
  import androidx.compose.material.icons.Icons
  import androidx.compose.material.icons.filled.PlayArrow
-@@ -29,7 +30,7 @@ import androidx.compose.material3.FabPosition
- import androidx.compose.material3.HorizontalDivider
- import androidx.compose.material3.Icon
- import androidx.compose.material3.MaterialTheme
--import androidx.compose.material3.SmallExtendedFloatingActionButton
-+import androidx.compose.material3.MediumExtendedFloatingActionButton
- import androidx.compose.material3.SnackbarHost
- import androidx.compose.material3.SnackbarHostState
- import androidx.compose.material3.Text
 @@ -74,8 +75,10 @@ import eu.kanade.presentation.manga.components.ExpandableMangaDescription
  import eu.kanade.presentation.manga.components.MangaActionRow
  import eu.kanade.presentation.manga.components.MangaBottomActionMenu
@@ -432,12 +652,10 @@ index 0e0d1f5..2ec2ac1 100644
  
  @Composable
  fun MangaScreen(
-@@ -529,7 +532,8 @@ private fun MangaScreenSmallImpl(
-             val isFABVisible = remember(chapters) {
+@@ -530,6 +533,7 @@ private fun MangaScreenSmallImpl(
                  chapters.fastAny { !it.chapter.read } && !isAnySelected
              }
--            SmallExtendedFloatingActionButton(
-+            MediumExtendedFloatingActionButton(
+             SmallExtendedFloatingActionButton(
 +                shape = CircleShape,
                  text = {
                      val isReading = remember(state.chapters) {
@@ -474,12 +692,10 @@ index 0e0d1f5..2ec2ac1 100644
                          )
                      }
  
-@@ -985,7 +1007,8 @@ private fun MangaScreenLargeImpl(
-             val isFABVisible = remember(chapters) {
+@@ -986,6 +1008,7 @@ private fun MangaScreenLargeImpl(
                  chapters.fastAny { !it.chapter.read } && !isAnySelected
              }
--            SmallExtendedFloatingActionButton(
-+            MediumExtendedFloatingActionButton(
+             SmallExtendedFloatingActionButton(
 +                shape = CircleShape,
                  text = {
                      val isReading = remember(state.chapters) {
@@ -575,7 +791,7 @@ index fa53c90..66529f6 100644
                      onLongClick = onLongClick,
                  )
 diff --git a/app/src/main/java/eu/kanade/presentation/manga/components/MangaInfoHeader.kt b/app/src/main/java/eu/kanade/presentation/manga/components/MangaInfoHeader.kt
-index d23f1e8..9e78167 100644
+index d23f1e8..513311c 100644
 --- a/app/src/main/java/eu/kanade/presentation/manga/components/MangaInfoHeader.kt
 +++ b/app/src/main/java/eu/kanade/presentation/manga/components/MangaInfoHeader.kt
 @@ -7,6 +7,8 @@ import androidx.compose.animation.graphics.res.animatedVectorResource
@@ -742,26 +958,119 @@ index d23f1e8..9e78167 100644
          MangaSummary(
              description = desc,
              expanded = expanded,
-@@ -585,6 +611,7 @@ private fun MangaAndSourceTitlesSmall(
+@@ -585,7 +611,73 @@ private fun MangaAndSourceTitlesSmall(
      usePanoramaCover: Boolean = false,
      topAlignCover: Boolean = false,
      // KMK <--
 +    favoriteButton: @Composable () -> Unit = {},
  ) {
++    // KMK -->
++    if (!(usePanoramaCover && coverRatio.floatValue <= RatioSwitchToPanorama)) {
++        // KMK <--
++        // The cover and the info column share the same bottom edge
++        Layout(
++            modifier = Modifier
++                .fillMaxWidth()
++                .padding(start = 16.dp, top = appBarPadding + 16.dp, end = 16.dp),
++            content = {
++                MangaCover.Book(
++                    shape = RoundedCornerShape(24.dp),
++                    modifier = Modifier,
++                    data = ImageRequest.Builder(LocalContext.current)
++                        .data(manga)
++                        .crossfade(true)
++                        .build(),
++                    contentDescription = stringResource(MR.strings.manga_cover),
++                    onClick = onCoverClick,
++                    // KMK -->
++                    onCoverLoaded = { mangaCover, result ->
++                        val image = result.result.image
++                        coverRatio.floatValue = image.height.toFloat() / image.width
++                        onCoverLoaded(mangaCover)
++                    },
++                    // KMK <--
++                )
++                Column(
++                    verticalArrangement = Arrangement.spacedBy(2.dp),
++                ) {
++                    MangaContentInfo(
++                        title = manga.title,
++                        author = manga.author,
++                        artist = manga.artist,
++                        status = manga.status,
++                        sourceName = sourceName,
++                        isStubSource = isStubSource,
++                        // KMK -->
++                        isSourceIncognito = isSourceIncognito,
++                        // KMK <--
++                        doSearch = doSearch,
++                        // KMK -->
++                        librarySearch = librarySearch,
++                        onSourceClick = onSourceClick,
++                        // KMK <--
++                    )
++                    favoriteButton()
++                }
++            },
++        ) { (cover, info), constraints ->
++            val coverWidth = 136.dp.roundToPx()
++            val spacing = 16.dp.roundToPx()
++            val infoPlaceable = info.measure(
++                Constraints.fixedWidth((constraints.maxWidth - coverWidth - spacing).coerceAtLeast(0)),
++            )
++            // A long title makes the cover grow with it (the image is cropped, not distorted)
++            val height = maxOf((coverWidth / MangaCover.Book.ratio).roundToInt(), infoPlaceable.height)
++            val coverPlaceable = cover.measure(Constraints.fixed(coverWidth, height))
++            layout(constraints.maxWidth, height) {
++                coverPlaceable.placeRelative(0, 0)
++                infoPlaceable.placeRelative(coverWidth + spacing, height - infoPlaceable.height)
++            }
++        }
++        return
++    }
++
      Row(
          modifier = Modifier
-@@ -618,8 +645,9 @@ private fun MangaAndSourceTitlesSmall(
-         } else {
-             // KMK <--
-             MangaCover.Book(
-+                shape = RoundedCornerShape(24.dp),
+             .fillMaxWidth()
+@@ -594,7 +686,7 @@ private fun MangaAndSourceTitlesSmall(
+         verticalAlignment = if (topAlignCover) Alignment.Top else Alignment.CenterVertically,
+     ) {
+         // KMK -->
+-        if (usePanoramaCover && coverRatio.floatValue <= RatioSwitchToPanorama) {
++        if (usePanoramaCover) {
+             MangaCover.Panorama(
                  modifier = Modifier
--                    .sizeIn(maxWidth = 100.dp)
-+                    .sizeIn(maxWidth = 136.dp)
-                     // KMK -->
-                     .align(if (topAlignCover) Alignment.Top else Alignment.CenterVertically),
+                     .sizeIn(maxHeight = 100.dp)
+@@ -615,28 +707,6 @@ private fun MangaAndSourceTitlesSmall(
+                 },
                  // KMK <--
-@@ -657,6 +685,7 @@ private fun MangaAndSourceTitlesSmall(
+             )
+-        } else {
+-            // KMK <--
+-            MangaCover.Book(
+-                modifier = Modifier
+-                    .sizeIn(maxWidth = 100.dp)
+-                    // KMK -->
+-                    .align(if (topAlignCover) Alignment.Top else Alignment.CenterVertically),
+-                // KMK <--
+-                data = ImageRequest.Builder(LocalContext.current)
+-                    .data(manga)
+-                    .crossfade(true)
+-                    .build(),
+-                contentDescription = stringResource(MR.strings.manga_cover),
+-                onClick = onCoverClick,
+-                // KMK -->
+-                onCoverLoaded = { mangaCover, result ->
+-                    val image = result.result.image
+-                    coverRatio.floatValue = image.height.toFloat() / image.width
+-                    onCoverLoaded(mangaCover)
+-                },
+-                // KMK <--
+-            )
+         }
+         Column(
+             verticalArrangement = Arrangement.spacedBy(2.dp),
+@@ -657,6 +727,7 @@ private fun MangaAndSourceTitlesSmall(
                  onSourceClick = onSourceClick,
                  // KMK <--
              )
@@ -769,7 +1078,7 @@ index d23f1e8..9e78167 100644
          }
      }
  }
-@@ -794,10 +823,17 @@ private fun ColumnScope.MangaContentInfo(
+@@ -794,10 +865,17 @@ private fun ColumnScope.MangaContentInfo(
  
      Spacer(modifier = Modifier.height(2.dp))
  
@@ -790,7 +1099,7 @@ index d23f1e8..9e78167 100644
          Icon(
              imageVector = when (status) {
                  SManga.ONGOING.toLong() -> Icons.Outlined.Schedule
-@@ -829,7 +865,7 @@ private fun ColumnScope.MangaContentInfo(
+@@ -829,7 +907,7 @@ private fun ColumnScope.MangaContentInfo(
              )
              // KMK -->
              if (isSourceIncognito) {
@@ -799,7 +1108,7 @@ index d23f1e8..9e78167 100644
                  Icon(
                      painter = rememberVectorPainter(ImageVector.vectorResource(R.drawable.ic_glasses_with_hat_24dp)),
                      contentDescription = stringResource(MR.strings.pref_incognito_mode),
-@@ -840,7 +876,10 @@ private fun ColumnScope.MangaContentInfo(
+@@ -840,7 +918,10 @@ private fun ColumnScope.MangaContentInfo(
                  )
              }
              // KMK <--
@@ -811,7 +1120,7 @@ index d23f1e8..9e78167 100644
              if (isStubSource) {
                  Icon(
                      imageVector = Icons.Filled.Warning,
-@@ -868,6 +907,55 @@ private fun ColumnScope.MangaContentInfo(
+@@ -868,6 +949,55 @@ private fun ColumnScope.MangaContentInfo(
                  maxLines = 1,
              )
          }
@@ -825,7 +1134,7 @@ index d23f1e8..9e78167 100644
 +        modifier = Modifier
 +            .clip(CircleShape)
 +            .background(MaterialTheme.colorScheme.surfaceContainerHigh)
-+            .padding(horizontal = 14.dp, vertical = 8.dp),
++            .padding(horizontal = 12.dp, vertical = 6.dp),
 +        verticalAlignment = Alignment.CenterVertically,
 +        content = content,
 +    )
@@ -843,11 +1152,11 @@ index d23f1e8..9e78167 100644
 +    Row(
 +        modifier = modifier
 +            .fillMaxWidth()
-+            .padding(top = 12.dp)
++            .padding(top = 8.dp)
 +            .clip(CircleShape)
 +            .background(if (favorite) colors.primary else colors.surfaceContainerHigh)
 +            .combinedClickable(onClick = onClick, onLongClick = onLongClick)
-+            .heightIn(min = 52.dp)
++            .heightIn(min = 48.dp)
 +            .padding(horizontal = 16.dp),
 +        horizontalArrangement = Arrangement.Center,
 +        verticalAlignment = Alignment.CenterVertically,
@@ -867,7 +1176,7 @@ index d23f1e8..9e78167 100644
      }
  }
  
-@@ -967,7 +1055,7 @@ private fun MangaSummary(
+@@ -967,7 +1097,7 @@ private fun MangaSummary(
              },
              {
                  // scrim
@@ -876,7 +1185,7 @@ index d23f1e8..9e78167 100644
                  Box(
                      modifier = Modifier.background(Brush.verticalGradient(colors = colors)),
                      contentAlignment = Alignment.Center,
-@@ -1017,23 +1105,43 @@ private fun RowScope.MangaActionButton(
+@@ -1017,23 +1147,43 @@ private fun RowScope.MangaActionButton(
      color: Color,
      onClick: () -> Unit,
      onLongClick: (() -> Unit)? = null,
@@ -925,10 +1234,10 @@ index d23f1e8..9e78167 100644
              )
 diff --git a/app/src/main/java/eu/kanade/presentation/manga/components/MangaProgressCard.kt b/app/src/main/java/eu/kanade/presentation/manga/components/MangaProgressCard.kt
 new file mode 100644
-index 0000000..4d06f33
+index 0000000..2492c9a
 --- /dev/null
 +++ b/app/src/main/java/eu/kanade/presentation/manga/components/MangaProgressCard.kt
-@@ -0,0 +1,79 @@
+@@ -0,0 +1,80 @@
 +package eu.kanade.presentation.manga.components
 +
 +import androidx.compose.animation.core.animateFloatAsState
@@ -994,7 +1303,8 @@ index 0000000..4d06f33
 +                    modifier = Modifier.weight(1f),
 +                )
 +                Text(
-+                    text = "${(progress * 100).toInt()}%",
++                    // Never shows 0% once something has been read
++                    text = "${(progress * 100).toInt().coerceAtLeast(if (readCount > 0) 1 else 0)}%",
 +                    style = MaterialTheme.typography.titleLarge,
 +                    color = MaterialTheme.colorScheme.primary,
 +                )
@@ -1002,8 +1312,8 @@ index 0000000..4d06f33
 +            LinearWavyProgressIndicator(
 +                progress = { animatedProgress.coerceIn(0f, 1f) },
 +                modifier = Modifier.fillMaxWidth(),
-+                // The wave stays still, so nothing moves on its own
-+                waveSpeed = 0.dp,
++                // Moving wave from the first chapter, flat only when almost finished
++                amplitude = { if (it < 0.95f) 1f else 0f },
 +            )
 +        }
 +    }
@@ -1650,39 +1960,11 @@ index 73a61f5..ff37c20 100644
                          .background(backgroundColor)
                          .padding(horizontal = MaterialTheme.padding.small)
                          .windowInsetsPadding(WindowInsets.navigationBars),
-diff --git a/app/src/main/java/eu/kanade/presentation/theme/CalmMotionScheme.kt b/app/src/main/java/eu/kanade/presentation/theme/CalmMotionScheme.kt
-new file mode 100644
-index 0000000..686664c
---- /dev/null
-+++ b/app/src/main/java/eu/kanade/presentation/theme/CalmMotionScheme.kt
-@@ -0,0 +1,22 @@
-+package eu.kanade.presentation.theme
-+
-+import androidx.compose.animation.core.FiniteAnimationSpec
-+import androidx.compose.animation.core.Spring
-+import androidx.compose.animation.core.spring
-+import androidx.compose.material3.MotionScheme
-+
-+/**
-+ * Expressive shapes and components, but with critically damped springs: nothing overshoots.
-+ * To make the app slower or faster, change the spatial stiffness values (lower is slower).
-+ */
-+object CalmMotionScheme : MotionScheme {
-+    private fun <T> calm(stiffness: Float): FiniteAnimationSpec<T> =
-+        spring(dampingRatio = Spring.DampingRatioNoBouncy, stiffness = stiffness)
-+
-+    override fun <T> defaultSpatialSpec(): FiniteAnimationSpec<T> = calm(380f)
-+    override fun <T> fastSpatialSpec(): FiniteAnimationSpec<T> = calm(700f)
-+    override fun <T> slowSpatialSpec(): FiniteAnimationSpec<T> = calm(200f)
-+    override fun <T> defaultEffectsSpec(): FiniteAnimationSpec<T> = calm(1600f)
-+    override fun <T> fastEffectsSpec(): FiniteAnimationSpec<T> = calm(3800f)
-+    override fun <T> slowEffectsSpec(): FiniteAnimationSpec<T> = calm(800f)
-+}
 diff --git a/app/src/main/java/eu/kanade/presentation/theme/TachiyomiTheme.kt b/app/src/main/java/eu/kanade/presentation/theme/TachiyomiTheme.kt
-index 846956d..0bfcc05 100644
+index 846956d..324b97e 100644
 --- a/app/src/main/java/eu/kanade/presentation/theme/TachiyomiTheme.kt
 +++ b/app/src/main/java/eu/kanade/presentation/theme/TachiyomiTheme.kt
-@@ -2,14 +2,18 @@ package eu.kanade.presentation.theme
+@@ -2,14 +2,19 @@ package eu.kanade.presentation.theme
  
  import android.content.Context
  import androidx.compose.foundation.isSystemInDarkTheme
@@ -1690,6 +1972,7 @@ index 846956d..0bfcc05 100644
  import androidx.compose.material3.ColorScheme
  import androidx.compose.material3.MaterialExpressiveTheme
  import androidx.compose.material3.MaterialTheme
++import androidx.compose.material3.MotionScheme
 +import androidx.compose.material3.Shapes
  import androidx.compose.material3.Typography
  import androidx.compose.runtime.Composable
@@ -1701,19 +1984,19 @@ index 846956d..0bfcc05 100644
  import com.materialkolor.DynamicMaterialExpressiveTheme
  import eu.kanade.domain.ui.UiPreferences
  import eu.kanade.domain.ui.model.AppTheme
-@@ -69,6 +73,7 @@ fun TachiyomiTheme(
+@@ -69,6 +74,7 @@ fun TachiyomiTheme(
          val isAmoled = amoled ?: uiPreferences.themeDarkAmoled.get()
          DynamicMaterialExpressiveTheme(
              seedColor = seedColor,
-+            motionScheme = CalmMotionScheme,
++            motionScheme = MotionScheme.expressive(),
              isAmoled = isAmoled,
              style = uiPreferences.themeCoverBasedStyle.get(),
              typography = typography,
-@@ -103,6 +108,20 @@ private fun BaseTachiyomiTheme(
+@@ -103,6 +109,20 @@ private fun BaseTachiyomiTheme(
                  isAmoled = isAmoled,
              )
          },
-+        motionScheme = CalmMotionScheme,
++        motionScheme = MotionScheme.expressive(),
 +        // Emphasized titles
 +        typography = Typography().run {
 +            copy(
@@ -1791,6 +2074,110 @@ index 44bd792..f7b3fa2 100644
                      horizontal = MaterialTheme.padding.medium,
                  ),
              verticalAlignment = Alignment.CenterVertically,
+diff --git a/app/src/main/java/eu/kanade/presentation/util/Navigator.kt b/app/src/main/java/eu/kanade/presentation/util/Navigator.kt
+index 8c17e50..47523de 100644
+--- a/app/src/main/java/eu/kanade/presentation/util/Navigator.kt
++++ b/app/src/main/java/eu/kanade/presentation/util/Navigator.kt
+@@ -4,10 +4,26 @@ import androidx.activity.compose.BackHandler
+ import androidx.compose.animation.AnimatedContent
+ import androidx.compose.animation.AnimatedContentTransitionScope
+ import androidx.compose.animation.ContentTransform
++import androidx.compose.animation.core.CubicBezierEasing
++import androidx.compose.animation.core.tween
++import androidx.compose.animation.fadeIn
++import androidx.compose.animation.fadeOut
++import androidx.compose.animation.scaleIn
++import androidx.compose.animation.scaleOut
++import androidx.compose.animation.togetherWith
++import androidx.compose.foundation.gestures.awaitEachGesture
++import androidx.compose.foundation.gestures.awaitFirstDown
+ import androidx.compose.runtime.Composable
+ import androidx.compose.runtime.ProvidableCompositionLocal
++import androidx.compose.runtime.remember
+ import androidx.compose.runtime.staticCompositionLocalOf
+ import androidx.compose.ui.Modifier
++import androidx.compose.ui.geometry.Offset
++import androidx.compose.ui.graphics.TransformOrigin
++import androidx.compose.ui.input.pointer.PointerEventPass
++import androidx.compose.ui.input.pointer.pointerInput
++import androidx.compose.ui.layout.onSizeChanged
++import androidx.compose.ui.unit.IntSize
+ import cafe.adriel.voyager.core.model.ScreenModel
+ import cafe.adriel.voyager.core.model.ScreenModelStore
+ import cafe.adriel.voyager.core.screen.Screen
+@@ -16,6 +32,7 @@ import cafe.adriel.voyager.core.screen.uniqueScreenKey
+ import cafe.adriel.voyager.core.stack.StackEvent
+ import cafe.adriel.voyager.navigator.Navigator
+ import cafe.adriel.voyager.transitions.ScreenTransitionContent
++import eu.kanade.tachiyomi.ui.manga.MangaScreen
+ import kotlinx.coroutines.CoroutineName
+ import kotlinx.coroutines.CoroutineScope
+ import kotlinx.coroutines.Dispatchers
+@@ -66,18 +83,59 @@ fun DefaultNavigatorScreenTransition(
+     modifier: Modifier = Modifier,
+ ) {
+     val slideDistance = rememberSlideDistance()
++    val scaleUp = remember { ScaleUpState() }
+     ScreenTransition(
+         navigator = navigator,
+         transition = {
+-            materialSharedAxisX(
+-                forward = navigator.lastEvent != StackEvent.Pop,
+-                slideDistance = slideDistance,
+-            )
++            val isPop = navigator.lastEvent == StackEvent.Pop
++            val movingScreen = if (isPop) initialState else targetState
++            val transform = if (movingScreen is MangaScreen) {
++                // Like Yomira: the manga grows from where it was tapped and shrinks back there
++                val origin = scaleUp.originFor(movingScreen.key)
++                if (isPop) {
++                    fadeIn(tween(250), initialAlpha = 0.9f) togetherWith
++                        scaleOut(tween(260, easing = ScaleUpEasing), targetScale = 0.3f, transformOrigin = origin) +
++                        fadeOut(tween(100, delayMillis = 160))
++                } else {
++                    scaleIn(tween(320, easing = ScaleUpEasing), initialScale = 0.3f, transformOrigin = origin) +
++                        fadeIn(tween(100)) togetherWith
++                        fadeOut(tween(320), targetAlpha = 0.9f)
++                }
++            } else {
++                materialSharedAxisX(forward = !isPop, slideDistance = slideDistance)
++            }
++            // Deeper screens are drawn on top, so a closing screen shrinks over the previous one
++            transform.targetContentZIndex = navigator.size.toFloat()
++            transform
+         },
+-        modifier = modifier,
++        modifier = modifier
++            .onSizeChanged { scaleUp.size = it }
++            .pointerInput(Unit) {
++                // Only remembers where the touch started, without consuming it
++                awaitEachGesture {
++                    scaleUp.lastTouch = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial).position
++                }
++            },
+     )
+ }
+ 
++private val ScaleUpEasing = CubicBezierEasing(0.05f, 0.7f, 0.1f, 1f)
++
++private class ScaleUpState {
++    var size = IntSize.Zero
++    var lastTouch: Offset? = null
++    private val origins = mutableMapOf<ScreenKey, TransformOrigin>()
++
++    fun originFor(key: ScreenKey): TransformOrigin = origins.getOrPut(key) {
++        val touch = lastTouch
++        if (touch == null || size.width == 0 || size.height == 0) {
++            TransformOrigin.Center
++        } else {
++            TransformOrigin(touch.x / size.width, touch.y / size.height)
++        }
++    }
++}
++
+ @Composable
+ fun ScreenTransition(
+     navigator: Navigator,
 diff --git a/app/src/main/java/eu/kanade/presentation/util/PressScale.kt b/app/src/main/java/eu/kanade/presentation/util/PressScale.kt
 new file mode 100644
 index 0000000..2730f18
@@ -1830,36 +2217,64 @@ index 0000000..2730f18
 +    }
 +}
 diff --git a/app/src/main/java/eu/kanade/tachiyomi/ui/home/HomeScreen.kt b/app/src/main/java/eu/kanade/tachiyomi/ui/home/HomeScreen.kt
-index 353c21e..4c03e3a 100644
+index 353c21e..76a97e1 100644
 --- a/app/src/main/java/eu/kanade/tachiyomi/ui/home/HomeScreen.kt
 +++ b/app/src/main/java/eu/kanade/tachiyomi/ui/home/HomeScreen.kt
-@@ -7,16 +7,19 @@ import androidx.compose.animation.expandVertically
+@@ -3,20 +3,42 @@ package eu.kanade.tachiyomi.ui.home
+ import androidx.activity.compose.BackHandler
+ import androidx.compose.animation.AnimatedContent
+ import androidx.compose.animation.AnimatedVisibility
++import androidx.compose.animation.animateColorAsState
++import androidx.compose.animation.core.CubicBezierEasing
++import androidx.compose.animation.core.FastOutLinearInEasing
++import androidx.compose.animation.core.LinearOutSlowInEasing
++import androidx.compose.animation.core.tween
++import androidx.compose.animation.expandHorizontally
+ import androidx.compose.animation.expandVertically
++import androidx.compose.animation.fadeIn
++import androidx.compose.animation.fadeOut
++import androidx.compose.animation.scaleIn
++import androidx.compose.animation.scaleOut
++import androidx.compose.animation.shrinkHorizontally
  import androidx.compose.animation.shrinkVertically
++import androidx.compose.animation.slideInHorizontally
++import androidx.compose.animation.slideOutHorizontally
  import androidx.compose.animation.togetherWith
++import androidx.compose.foundation.BorderStroke
++import androidx.compose.foundation.background
++import androidx.compose.foundation.layout.Arrangement
  import androidx.compose.foundation.layout.Box
 -import androidx.compose.foundation.layout.RowScope
++import androidx.compose.foundation.layout.Row
  import androidx.compose.foundation.layout.WindowInsets
  import androidx.compose.foundation.layout.consumeWindowInsets
++import androidx.compose.foundation.layout.fillMaxWidth
++import androidx.compose.foundation.layout.height
 +import androidx.compose.foundation.layout.navigationBarsPadding
  import androidx.compose.foundation.layout.padding
++import androidx.compose.foundation.selection.selectable
 +import androidx.compose.foundation.shape.CircleShape
  import androidx.compose.material3.Badge
  import androidx.compose.material3.BadgedBox
  import androidx.compose.material3.Icon
++import androidx.compose.material3.LocalContentColor
  import androidx.compose.material3.MaterialTheme
 -import androidx.compose.material3.NavigationBarItem
  import androidx.compose.material3.NavigationRailItem
-+import androidx.compose.material3.ShortNavigationBar
-+import androidx.compose.material3.ShortNavigationBarItem
 +import androidx.compose.material3.Surface
  import androidx.compose.material3.Text
  import androidx.compose.runtime.Composable
  import androidx.compose.runtime.CompositionLocalProvider
-@@ -26,9 +29,11 @@ import androidx.compose.runtime.produceState
+@@ -25,10 +47,16 @@ import androidx.compose.runtime.getValue
+ import androidx.compose.runtime.produceState
  import androidx.compose.runtime.remember
  import androidx.compose.runtime.rememberCoroutineScope
++import androidx.compose.ui.Alignment
  import androidx.compose.ui.Modifier
++import androidx.compose.ui.draw.clip
 +import androidx.compose.ui.graphics.Color
++import androidx.compose.ui.platform.LocalDensity
++import androidx.compose.ui.semantics.Role
  import androidx.compose.ui.semantics.contentDescription
  import androidx.compose.ui.semantics.semantics
  import androidx.compose.ui.text.style.TextOverflow
@@ -1867,15 +2282,38 @@ index 353c21e..4c03e3a 100644
  import androidx.compose.ui.util.fastFilter
  import androidx.compose.ui.util.fastForEach
  import cafe.adriel.voyager.navigator.LocalNavigator
-@@ -58,7 +63,6 @@ import soup.compose.material.motion.animation.materialFadeThroughIn
- import soup.compose.material.motion.animation.materialFadeThroughOut
+@@ -54,11 +82,8 @@ import kotlinx.coroutines.flow.collectLatest
+ import kotlinx.coroutines.flow.combine
+ import kotlinx.coroutines.flow.receiveAsFlow
+ import kotlinx.coroutines.launch
+-import soup.compose.material.motion.animation.materialFadeThroughIn
+-import soup.compose.material.motion.animation.materialFadeThroughOut
  import tachiyomi.domain.library.service.LibraryPreferences
  import tachiyomi.i18n.MR
 -import tachiyomi.presentation.core.components.material.NavigationBar
  import tachiyomi.presentation.core.components.material.NavigationRail
  import tachiyomi.presentation.core.components.material.Scaffold
  import tachiyomi.presentation.core.i18n.pluralStringResource
-@@ -128,14 +132,27 @@ object HomeScreen : Screen() {
+@@ -66,6 +91,10 @@ import uy.kohesive.injekt.Injekt
+ import uy.kohesive.injekt.api.get
+ 
+ object HomeScreen : Screen() {
++
++    private val LabelEasing = CubicBezierEasing(0.16f, 0f, 0.12f, 1f)
++    private val LabelFadeInEasing = CubicBezierEasing(0.12f, 0f, 0.2f, 1f)
++    private val LabelFadeOutEasing = CubicBezierEasing(0.28f, 0f, 0.6f, 1f)
+     @Suppress("unused")
+     private fun readResolve(): Any = HomeScreen
+ 
+@@ -74,7 +103,6 @@ object HomeScreen : Screen() {
+     private val showBottomNavEvent = Channel<Boolean>()
+ 
+     @Suppress("ConstPropertyName")
+-    private const val TabFadeDuration = 200
+ 
+     @Suppress("ConstPropertyName")
+     private const val TabNavigatorKey = "HomeTabs"
+@@ -128,14 +156,33 @@ object HomeScreen : Screen() {
                                  enter = expandVertically(),
                                  exit = shrinkVertically(),
                              ) {
@@ -1886,53 +2324,89 @@ index 353c21e..4c03e3a 100644
 -                                        // SY <--
 -                                        .fastForEach {
 -                                            NavigationBarItem(it/* SY --> */, alwaysShowLabel/* SY <-- */)
--                                        }
-+                                // Floating navigation bar
-+                                Surface(
++                                // Floating navigation bar, the selected tab grows to show its name
++                                Box(
 +                                    modifier = Modifier
++                                        .fillMaxWidth()
 +                                        .navigationBarsPadding()
 +                                        .padding(horizontal = 16.dp, vertical = 8.dp),
-+                                    shape = CircleShape,
-+                                    color = MaterialTheme.colorScheme.surfaceContainerHigh,
-+                                    shadowElevation = 6.dp,
++                                    contentAlignment = Alignment.Center,
 +                                ) {
-+                                    ShortNavigationBar(
-+                                        containerColor = Color.Transparent,
-+                                        windowInsets = WindowInsets(0),
++                                    Surface(
++                                        shape = CircleShape,
++                                        color = MaterialTheme.colorScheme.surfaceContainer,
++                                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
++                                        shadowElevation = 6.dp,
 +                                    ) {
-+                                        TABS
-+                                            // SY -->
-+                                            .fastFilter { it.isEnabled() }
-+                                            // SY <--
-+                                            .fastForEach {
-+                                                NavigationBarItem(it/* SY --> */, alwaysShowLabel/* SY <-- */)
-+                                            }
++                                        Row(
++                                            modifier = Modifier.padding(6.dp),
++                                            horizontalArrangement = Arrangement.spacedBy(2.dp),
++                                        ) {
++                                            TABS
++                                                // SY -->
++                                                .fastFilter { it.isEnabled() }
++                                                // SY <--
++                                                .fastForEach {
++                                                    NavigationBarItem(it)
++                                                }
+                                         }
 +                                    }
                                  }
                              }
                          }
-@@ -211,7 +228,7 @@ object HomeScreen : Screen() {
+@@ -147,11 +194,25 @@ object HomeScreen : Screen() {
+                             .padding(contentPadding)
+                             .consumeWindowInsets(contentPadding),
+                     ) {
++                        // Same timing as Yomira: the old tab leaves in 80 ms, then the new one arrives
++                        val enterDistance = with(LocalDensity.current) { 24.dp.roundToPx() }
++                        val exitDistance = with(LocalDensity.current) { 18.dp.roundToPx() }
+                         AnimatedContent(
+                             targetState = tabNavigator.current,
+                             transitionSpec = {
+-                                materialFadeThroughIn(initialScale = 1f, durationMillis = TabFadeDuration) togetherWith
+-                                    materialFadeThroughOut(durationMillis = TabFadeDuration)
++                                val direction =
++                                    if (TABS.indexOf(targetState) > TABS.indexOf(initialState)) 1 else -1
++                                val decelerate = CubicBezierEasing(0.05f, 0.7f, 0.1f, 1f)
++                                val accelerate = CubicBezierEasing(0.3f, 0f, 0.8f, 0.15f)
++                                val enter = slideInHorizontally(tween(185, 80, decelerate)) {
++                                    direction * enterDistance
++                                } + scaleIn(tween(185, 80, decelerate), initialScale = 0.97f) +
++                                    fadeIn(tween(160, 80, LinearOutSlowInEasing))
++                                val exit = slideOutHorizontally(tween(80, easing = accelerate)) {
++                                    -direction * exitDistance
++                                } + scaleOut(tween(80, easing = accelerate), targetScale = 0.985f) +
++                                    fadeOut(tween(80, easing = FastOutLinearInEasing))
++                                enter togetherWith exit
+                             },
+                             label = "tabContent",
+                             contentKey = { it.key },
+@@ -211,36 +272,53 @@ object HomeScreen : Screen() {
      }
  
      @Composable
 -    private fun RowScope.NavigationBarItem(
-+    private fun NavigationBarItem(
-         tab: eu.kanade.presentation.util.Tab,
-         // SY -->
-         alwaysShowLabel: Boolean,
-@@ -221,7 +238,7 @@ object HomeScreen : Screen() {
+-        tab: eu.kanade.presentation.util.Tab,
+-        // SY -->
+-        alwaysShowLabel: Boolean,
+-        // SY <--
+-    ) {
++    private fun NavigationBarItem(tab: eu.kanade.presentation.util.Tab) {
+         val tabNavigator = LocalTabNavigator.current
          val navigator = LocalNavigator.currentOrThrow
          val scope = rememberCoroutineScope()
          val selected = tabNavigator.current::class == tab::class
 -        NavigationBarItem(
-+        ShortNavigationBarItem(
-             selected = selected,
-             onClick = {
-                 if (!selected) {
-@@ -231,15 +248,8 @@ object HomeScreen : Screen() {
-                 }
-             },
-             icon = { NavigationIconItem(tab) },
+-            selected = selected,
+-            onClick = {
+-                if (!selected) {
+-                    tabNavigator.current = tab
+-                } else {
+-                    scope.launch { tab.onReselect(navigator) }
+-                }
+-            },
+-            icon = { NavigationIconItem(tab) },
 -            label = {
 -                Text(
 -                    text = tab.options.title,
@@ -1942,11 +2416,88 @@ index 353c21e..4c03e3a 100644
 -                )
 -            },
 -            alwaysShowLabel = /* SY --> */alwaysShowLabel, /* SY <-- */
-+            // Icons only in the floating bar
-+            label = null,
++        val colors = MaterialTheme.colorScheme
++        val title = tab.options.title
++        val background by animateColorAsState(
++            targetValue = if (selected) colors.secondaryContainer else Color.Transparent,
++            animationSpec = MaterialTheme.motionScheme.defaultEffectsSpec(),
++            label = "navItemColor",
          )
++        val contentColor = if (selected) colors.onSecondaryContainer else colors.onSurfaceVariant
++        Row(
++            modifier = Modifier
++                .height(48.dp)
++                .clip(CircleShape)
++                .background(background)
++                .selectable(selected = selected, role = Role.Tab) {
++                    if (!selected) {
++                        tabNavigator.current = tab
++                    } else {
++                        scope.launch { tab.onReselect(navigator) }
++                    }
++                }
++                .semantics { contentDescription = title }
++                .padding(horizontal = 14.dp),
++            verticalAlignment = Alignment.CenterVertically,
++        ) {
++            CompositionLocalProvider(LocalContentColor provides contentColor) {
++                NavigationIconItem(tab)
++                AnimatedVisibility(
++                    visible = selected,
++                    enter = expandHorizontally(tween(330, easing = LabelEasing), expandFrom = Alignment.Start) +
++                        fadeIn(tween(210, easing = LabelFadeInEasing)),
++                    exit = shrinkHorizontally(tween(330, easing = LabelEasing), shrinkTowards = Alignment.Start) +
++                        fadeOut(tween(220, easing = LabelFadeOutEasing)),
++                ) {
++                    Text(
++                        text = title,
++                        style = MaterialTheme.typography.labelLarge,
++                        maxLines = 1,
++                        modifier = Modifier.padding(start = 8.dp),
++                    )
++                }
++            }
++        }
      }
  
+     @Composable
+diff --git a/app/src/main/java/eu/kanade/tachiyomi/ui/library/LibraryTab.kt b/app/src/main/java/eu/kanade/tachiyomi/ui/library/LibraryTab.kt
+index f1ed6b0..8ef7205 100644
+--- a/app/src/main/java/eu/kanade/tachiyomi/ui/library/LibraryTab.kt
++++ b/app/src/main/java/eu/kanade/tachiyomi/ui/library/LibraryTab.kt
+@@ -10,6 +10,8 @@ import androidx.compose.material.icons.automirrored.outlined.HelpOutline
+ import androidx.compose.material3.SnackbarHost
+ import androidx.compose.material3.SnackbarHostState
+ import androidx.compose.material3.SnackbarResult
++import androidx.compose.material3.TopAppBarDefaults
++import androidx.compose.material3.rememberTopAppBarState
+ import androidx.compose.runtime.Composable
+ import androidx.compose.runtime.LaunchedEffect
+ import androidx.compose.runtime.collectAsState
+@@ -144,6 +146,12 @@ data object LibraryTab : Tab {
+         }
+ 
+         Scaffold(
++            // Lets the large title collapse while scrolling
++            topBarScrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior(
++                rememberTopAppBarState(),
++                // Only the large title collapses, not the search field or the selection bar
++                canScroll = { state.searchQuery == null && state.selection.isEmpty() },
++            ),
+             topBar = { scrollBehavior ->
+                 val title = state.getToolbarTitle(
+                     defaultTitle = stringResource(MR.strings.label_library),
+@@ -189,8 +197,8 @@ data object LibraryTab : Tab {
+                         Injekt.get<DownloadCache>().invalidateCache()
+                         context.toast(MR.strings.download_cache_invalidated)
+                     },
+-                    // For scroll overlay when no tab
+-                    scrollBehavior = scrollBehavior.takeIf { !state.showCategoryTabs },
++                    // The large title collapses, with or without category tabs
++                    scrollBehavior = scrollBehavior,
+                 )
+             },
+             bottomBar = {
 diff --git a/i18n-kmk/src/commonMain/moko-resources/base/strings.xml b/i18n-kmk/src/commonMain/moko-resources/base/strings.xml
 index ab4b7fa..89f743e 100644
 --- a/i18n-kmk/src/commonMain/moko-resources/base/strings.xml
