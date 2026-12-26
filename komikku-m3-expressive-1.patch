@@ -3286,7 +3286,7 @@ index 1a34d7a..c09ef4a 100644
  }
  
 diff --git a/presentation-core/src/main/java/tachiyomi/presentation/core/components/SettingsItems.kt b/presentation-core/src/main/java/tachiyomi/presentation/core/components/SettingsItems.kt
-index 3e5da10..058e63d 100644
+index 3e5da10..a4a568b 100644
 --- a/presentation-core/src/main/java/tachiyomi/presentation/core/components/SettingsItems.kt
 +++ b/presentation-core/src/main/java/tachiyomi/presentation/core/components/SettingsItems.kt
 @@ -1,8 +1,10 @@
@@ -3351,11 +3351,12 @@ index 3e5da10..058e63d 100644
              )
          },
          onClick = onClick,
-@@ -341,9 +356,18 @@ fun TriStateItem(
+@@ -340,10 +355,19 @@ fun TriStateItem(
+     label: String,
      state: TriState,
      enabled: Boolean = true,
-     onClick: ((TriState) -> Unit)?,
 +    icon: ImageVector? = null,
+     onClick: ((TriState) -> Unit)?,
  ) {
      Row(
          modifier = Modifier
