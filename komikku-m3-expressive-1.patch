@@ -1,3 +1,35 @@
+diff --git a/app/src/main/java/eu/kanade/presentation/browse/components/BaseBrowseItem.kt b/app/src/main/java/eu/kanade/presentation/browse/components/BaseBrowseItem.kt
+index 5748bab..d5ecb38 100644
+--- a/app/src/main/java/eu/kanade/presentation/browse/components/BaseBrowseItem.kt
++++ b/app/src/main/java/eu/kanade/presentation/browse/components/BaseBrowseItem.kt
+@@ -1,13 +1,17 @@
+ package eu.kanade.presentation.browse.components
+ 
++import androidx.compose.foundation.background
+ import androidx.compose.foundation.combinedClickable
+ import androidx.compose.foundation.layout.Row
+ import androidx.compose.foundation.layout.RowScope
+ import androidx.compose.foundation.layout.padding
++import androidx.compose.foundation.shape.RoundedCornerShape
+ import androidx.compose.material3.MaterialTheme
+ import androidx.compose.runtime.Composable
+ import androidx.compose.ui.Alignment
+ import androidx.compose.ui.Modifier
++import androidx.compose.ui.draw.clip
++import androidx.compose.ui.unit.dp
+ import tachiyomi.presentation.core.components.material.padding
+ 
+ @Composable
+@@ -21,6 +25,9 @@ fun BaseBrowseItem(
+ ) {
+     Row(
+         modifier = modifier
++            .padding(horizontal = 12.dp, vertical = 2.dp)
++            .clip(RoundedCornerShape(16.dp))
++            .background(MaterialTheme.colorScheme.surfaceContainer)
+             .combinedClickable(
+                 onClick = onClickItem,
+                 onLongClick = onLongClickItem,
 diff --git a/app/src/main/java/eu/kanade/presentation/history/components/HistoryItem.kt b/app/src/main/java/eu/kanade/presentation/history/components/HistoryItem.kt
 index eece59f..8cfb8b2 100644
 --- a/app/src/main/java/eu/kanade/presentation/history/components/HistoryItem.kt
@@ -130,6 +162,61 @@ index 5485474..d78465d 100644
                  modifier = Modifier
                      // KMK -->
                      // .alpha(coverAlpha)
+diff --git a/app/src/main/java/eu/kanade/presentation/library/components/LibraryTabs.kt b/app/src/main/java/eu/kanade/presentation/library/components/LibraryTabs.kt
+index 6aa87a0..e9ca477 100644
+--- a/app/src/main/java/eu/kanade/presentation/library/components/LibraryTabs.kt
++++ b/app/src/main/java/eu/kanade/presentation/library/components/LibraryTabs.kt
+@@ -1,13 +1,18 @@
+ package eu.kanade.presentation.library.components
+ 
++import androidx.compose.foundation.background
+ import androidx.compose.foundation.layout.Column
++import androidx.compose.foundation.layout.padding
+ import androidx.compose.foundation.pager.PagerState
++import androidx.compose.foundation.shape.CircleShape
+ import androidx.compose.material3.HorizontalDivider
+ import androidx.compose.material3.MaterialTheme
+ import androidx.compose.material3.PrimaryScrollableTabRow
+ import androidx.compose.material3.Tab
+ import androidx.compose.runtime.Composable
+ import androidx.compose.ui.Modifier
++import androidx.compose.ui.draw.clip
++import androidx.compose.ui.graphics.Color
+ import androidx.compose.ui.unit.dp
+ import androidx.compose.ui.zIndex
+ import eu.kanade.presentation.category.visualName
+@@ -29,6 +34,8 @@ internal fun LibraryTabs(
+             // TODO: use default when width is fixed upstream
+             // https://issuetracker.google.com/issues/242879624
+             divider = {},
++            // The selected category is shown as a pill instead
++            indicator = {},
+         ) {
+             categories.forEachIndexed { index, category ->
+                 Tab(
+@@ -40,11 +47,21 @@ internal fun LibraryTabs(
+                             badgeCount = getItemCountForCategory(category),
+                         )
+                     },
++                    selectedContentColor = MaterialTheme.colorScheme.onSecondaryContainer,
+                     unselectedContentColor = MaterialTheme.colorScheme.onSurface,
++                    modifier = Modifier
++                        .padding(horizontal = 4.dp, vertical = 6.dp)
++                        .clip(CircleShape)
++                        .background(
++                            if (currentPageIndex == index) {
++                                MaterialTheme.colorScheme.secondaryContainer
++                            } else {
++                                Color.Transparent
++                            },
++                        ),
+                 )
+             }
+         }
+ 
+-        HorizontalDivider()
+     }
+ }
 diff --git a/app/src/main/java/eu/kanade/presentation/manga/components/MangaChapterListItem.kt b/app/src/main/java/eu/kanade/presentation/manga/components/MangaChapterListItem.kt
 index fa53c90..0b08d17 100644
 --- a/app/src/main/java/eu/kanade/presentation/manga/components/MangaChapterListItem.kt
@@ -601,6 +688,39 @@ index e093873..d82d13a 100644
                      }
                      item {
                          if (i < items.lastIndex) {
+diff --git a/app/src/main/java/eu/kanade/presentation/more/settings/screen/SettingsMainScreen.kt b/app/src/main/java/eu/kanade/presentation/more/settings/screen/SettingsMainScreen.kt
+index 81171fb..556ff9c 100644
+--- a/app/src/main/java/eu/kanade/presentation/more/settings/screen/SettingsMainScreen.kt
++++ b/app/src/main/java/eu/kanade/presentation/more/settings/screen/SettingsMainScreen.kt
+@@ -35,6 +35,7 @@ import androidx.compose.ui.graphics.toArgb
+ import androidx.compose.ui.graphics.vector.ImageVector
+ import androidx.compose.ui.unit.dp
+ import androidx.core.graphics.ColorUtils
++import cafe.adriel.voyager.core.screen.Screen as VoyagerScreen
+ import cafe.adriel.voyager.navigator.LocalNavigator
+ import cafe.adriel.voyager.navigator.Navigator
+ import cafe.adriel.voyager.navigator.currentOrThrow
+@@ -54,7 +55,6 @@ import tachiyomi.i18n.kmk.KMR
+ import tachiyomi.i18n.sy.SYMR
+ import tachiyomi.presentation.core.components.material.Scaffold
+ import tachiyomi.presentation.core.i18n.stringResource
+-import cafe.adriel.voyager.core.screen.Screen as VoyagerScreen
+ 
+ object SettingsMainScreen : Screen() {
+     @Suppress("unused")
+@@ -157,7 +157,11 @@ object SettingsMainScreen : Screen() {
+                         }
+                         CompositionLocalProvider(LocalContentColor provides contentColor) {
+                             TextPreferenceWidget(
+-                                modifier = modifier,
++                                modifier = Modifier
++                                    .padding(horizontal = 12.dp, vertical = 2.dp)
++                                    .clip(RoundedCornerShape(16.dp))
++                                    .background(MaterialTheme.colorScheme.surfaceContainer)
++                                    .then(modifier),
+                                 title = stringResource(item.titleRes),
+                                 subtitle = item.formatSubtitle(),
+                                 icon = item.icon,
 diff --git a/app/src/main/java/eu/kanade/presentation/reader/appbars/ReaderAppBars.kt b/app/src/main/java/eu/kanade/presentation/reader/appbars/ReaderAppBars.kt
 index 73a61f5..ff37c20 100644
 --- a/app/src/main/java/eu/kanade/presentation/reader/appbars/ReaderAppBars.kt
