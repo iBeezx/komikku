@@ -121,32 +121,47 @@ index b3b17ae..6744375 100644
              )
 diff --git a/app/src/main/java/eu/kanade/presentation/components/PillTabRow.kt b/app/src/main/java/eu/kanade/presentation/components/PillTabRow.kt
 new file mode 100644
-index 0000000..10d14a5
+index 0000000..d9c7277
 --- /dev/null
 +++ b/app/src/main/java/eu/kanade/presentation/components/PillTabRow.kt
-@@ -0,0 +1,73 @@
+@@ -0,0 +1,107 @@
 +package eu.kanade.presentation.components
 +
 +import androidx.compose.animation.animateColorAsState
++import androidx.compose.foundation.background
 +import androidx.compose.foundation.layout.Arrangement
 +import androidx.compose.foundation.layout.Box
++import androidx.compose.foundation.layout.Column
++import androidx.compose.foundation.layout.IntrinsicSize
 +import androidx.compose.foundation.layout.PaddingValues
++import androidx.compose.foundation.layout.Row
 +import androidx.compose.foundation.layout.fillMaxWidth
++import androidx.compose.foundation.layout.height
 +import androidx.compose.foundation.layout.padding
++import androidx.compose.foundation.layout.size
++import androidx.compose.foundation.layout.width
 +import androidx.compose.foundation.lazy.LazyRow
 +import androidx.compose.foundation.lazy.rememberLazyListState
++import androidx.compose.foundation.selection.selectable
 +import androidx.compose.foundation.shape.CircleShape
++import androidx.compose.material3.LocalContentColor
 +import androidx.compose.material3.MaterialTheme
++import androidx.compose.material3.ProvideTextStyle
 +import androidx.compose.material3.Surface
 +import androidx.compose.runtime.Composable
++import androidx.compose.runtime.CompositionLocalProvider
 +import androidx.compose.runtime.LaunchedEffect
 +import androidx.compose.runtime.getValue
++import androidx.compose.ui.Alignment
 +import androidx.compose.ui.Modifier
++import androidx.compose.ui.draw.clip
 +import androidx.compose.ui.graphics.Color
++import androidx.compose.ui.semantics.Role
++import androidx.compose.ui.text.font.FontWeight
 +import androidx.compose.ui.unit.dp
 +import tachiyomi.presentation.core.components.material.TabText
 +
-+/** Scrollable tabs inside a single rounded container, shared by Library and Browse */
++/** Scrollable underlined tabs, shared by Library and Browse */
 +@Composable
 +fun PillTabRow(
 +    titles: List<String>,
@@ -154,46 +169,65 @@ index 0000000..10d14a5
 +    selectedIndex: Int,
 +    onClick: (Int) -> Unit,
 +    modifier: Modifier = Modifier,
++    dots: List<Boolean> = emptyList(),
 +) {
 +    val listState = rememberLazyListState()
 +    LaunchedEffect(selectedIndex) {
 +        // Keep the previous tab partly in view
 +        listState.animateScrollToItem((selectedIndex - 1).coerceAtLeast(0))
 +    }
-+    Surface(
-+        modifier = modifier
-+            .fillMaxWidth()
-+            .padding(horizontal = 16.dp, vertical = 4.dp),
-+        shape = CircleShape,
-+        color = MaterialTheme.colorScheme.surfaceContainer,
++    LazyRow(
++        state = listState,
++        modifier = modifier.fillMaxWidth(),
++        contentPadding = PaddingValues(horizontal = 4.dp),
 +    ) {
-+        LazyRow(
-+            state = listState,
-+            contentPadding = PaddingValues(4.dp),
-+            horizontalArrangement = Arrangement.spacedBy(4.dp),
-+        ) {
-+            items(titles.size) { index ->
-+                val selected = index == selectedIndex
-+                val color by animateColorAsState(
-+                    targetValue = if (selected) MaterialTheme.colorScheme.secondaryContainer else Color.Transparent,
-+                    animationSpec = MaterialTheme.motionScheme.defaultEffectsSpec(),
-+                    label = "tabColor",
-+                )
-+                Surface(
-+                    selected = selected,
-+                    onClick = { onClick(index) },
-+                    shape = CircleShape,
-+                    color = color,
-+                    contentColor = if (selected) {
-+                        MaterialTheme.colorScheme.onSecondaryContainer
-+                    } else {
-+                        MaterialTheme.colorScheme.onSurfaceVariant
-+                    },
-+                ) {
-+                    Box(modifier = Modifier.padding(horizontal = 18.dp, vertical = 10.dp)) {
-+                        TabText(text = titles[index], badgeCount = badges[index])
++        items(titles.size) { index ->
++            val selected = index == selectedIndex
++            val color by animateColorAsState(
++                targetValue = if (selected) {
++                    MaterialTheme.colorScheme.primary
++                } else {
++                    MaterialTheme.colorScheme.onSurfaceVariant
++                },
++                label = "tabColor",
++            )
++            Column(
++                modifier = Modifier
++                    .width(IntrinsicSize.Max)
++                    .selectable(selected = selected, role = Role.Tab) { onClick(index) }
++                    .padding(horizontal = 12.dp),
++            ) {
++                CompositionLocalProvider(LocalContentColor provides color) {
++                    ProvideTextStyle(
++                        MaterialTheme.typography.titleSmall.copy(
++                            fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
++                        ),
++                    ) {
++                        Row(
++                            modifier = Modifier.padding(vertical = 12.dp),
++                            verticalAlignment = Alignment.CenterVertically,
++                        ) {
++                            TabText(text = titles[index], badgeCount = badges[index])
++                            // Notification dot for new chapters
++                            if (dots.getOrNull(index) == true) {
++                                Box(
++                                    modifier = Modifier
++                                        .padding(start = 6.dp)
++                                        .size(8.dp)
++                                        .background(MaterialTheme.colorScheme.primary, CircleShape),
++                                )
++                            }
++                        }
 +                    }
 +                }
++                // Underline as wide as the tab's content
++                Box(
++                    modifier = Modifier
++                        .fillMaxWidth()
++                        .height(3.dp)
++                        .clip(CircleShape)
++                        .background(if (selected) color else Color.Transparent),
++                )
 +            }
 +        }
 +    }
@@ -437,7 +471,7 @@ index 5485474..2b6b930 100644
                      // KMK -->
                      // .alpha(coverAlpha)
 diff --git a/app/src/main/java/eu/kanade/presentation/library/components/LibraryContent.kt b/app/src/main/java/eu/kanade/presentation/library/components/LibraryContent.kt
-index 1616db2..be922cd 100644
+index 1616db2..60f4c7a 100644
 --- a/app/src/main/java/eu/kanade/presentation/library/components/LibraryContent.kt
 +++ b/app/src/main/java/eu/kanade/presentation/library/components/LibraryContent.kt
 @@ -1,5 +1,7 @@
@@ -448,8 +482,29 @@ index 1616db2..be922cd 100644
  import androidx.compose.foundation.layout.Column
  import androidx.compose.foundation.layout.PaddingValues
  import androidx.compose.foundation.layout.calculateEndPadding
-@@ -81,7 +83,7 @@ fun LibraryContent(
-                 getItemCountForCategory = getItemCountForCategory,
+@@ -25,6 +27,8 @@ import tachiyomi.domain.library.model.LibraryManga
+ import tachiyomi.presentation.core.components.material.PullRefresh
+ import kotlin.time.Duration.Companion.seconds
+ 
++private const val NEW_CHAPTER_WINDOW = 3 * 24 * 60 * 60 * 1000L
++
+ @Composable
+ fun LibraryContent(
+     categories: List<Category>,
+@@ -78,10 +82,18 @@ fun LibraryContent(
+             LibraryTabs(
+                 categories = categories,
+                 pagerState = pagerState,
+-                getItemCountForCategory = getItemCountForCategory,
++                hasNewChapters = { category ->
++                    // Unread chapters that arrived in the last 3 days and after the last read
++                    val since = System.currentTimeMillis() - NEW_CHAPTER_WINDOW
++                    getItemsForCategory(category).any {
++                        val manga = it.libraryManga
++                        manga.totalChapters > manga.readCount &&
++                            manga.chapterFetchedAt > maxOf(manga.lastRead, since)
++                    }
++                },
                  onTabItemClick = {
                      scope.launch {
 -                        pagerState.animateScrollToPage(it)
@@ -458,7 +513,7 @@ index 1616db2..be922cd 100644
                  },
              )
 diff --git a/app/src/main/java/eu/kanade/presentation/library/components/LibraryTabs.kt b/app/src/main/java/eu/kanade/presentation/library/components/LibraryTabs.kt
-index 6aa87a0..cbc3b1c 100644
+index 6aa87a0..cd18848 100644
 --- a/app/src/main/java/eu/kanade/presentation/library/components/LibraryTabs.kt
 +++ b/app/src/main/java/eu/kanade/presentation/library/components/LibraryTabs.kt
 @@ -1,16 +1,22 @@
@@ -484,8 +539,12 @@ index 6aa87a0..cbc3b1c 100644
  import tachiyomi.domain.category.model.Category
  import tachiyomi.presentation.core.components.material.TabText
  
-@@ -21,30 +27,12 @@ internal fun LibraryTabs(
-     getItemCountForCategory: (Category) -> Int?,
+@@ -18,33 +24,16 @@ import tachiyomi.presentation.core.components.material.TabText
+ internal fun LibraryTabs(
+     categories: List<Category>,
+     pagerState: PagerState,
+-    getItemCountForCategory: (Category) -> Int?,
++    hasNewChapters: (Category) -> Boolean,
      onTabItemClick: (Int) -> Unit,
  ) {
 -    val currentPageIndex = pagerState.currentPage.coerceAtMost(categories.lastIndex)
@@ -515,7 +574,8 @@ index 6aa87a0..cbc3b1c 100644
 -        HorizontalDivider()
 +        PillTabRow(
 +            titles = categories.map { it.visualName },
-+            badges = categories.map { getItemCountForCategory(it) },
++            badges = categories.map { null },
++            dots = categories.map { hasNewChapters(it) },
 +            selectedIndex = pagerState.targetPage.coerceAtMost(categories.lastIndex),
 +            onClick = onTabItemClick,
 +        )
@@ -725,7 +785,7 @@ index 287f4a8..17887e3 100644
              // KMK -->
              .alpha(if (succeed) alpha else 1f)
 diff --git a/app/src/main/java/eu/kanade/presentation/manga/components/MangaInfoHeader.kt b/app/src/main/java/eu/kanade/presentation/manga/components/MangaInfoHeader.kt
-index d23f1e8..11ce607 100644
+index d23f1e8..9af3e69 100644
 --- a/app/src/main/java/eu/kanade/presentation/manga/components/MangaInfoHeader.kt
 +++ b/app/src/main/java/eu/kanade/presentation/manga/components/MangaInfoHeader.kt
 @@ -7,6 +7,8 @@ import androidx.compose.animation.graphics.res.animatedVectorResource
@@ -893,7 +953,7 @@ index d23f1e8..11ce607 100644
          MangaSummary(
              description = desc,
              expanded = expanded,
-@@ -585,7 +612,74 @@ private fun MangaAndSourceTitlesSmall(
+@@ -585,7 +612,75 @@ private fun MangaAndSourceTitlesSmall(
      usePanoramaCover: Boolean = false,
      topAlignCover: Boolean = false,
      // KMK <--
@@ -930,6 +990,7 @@ index d23f1e8..11ce607 100644
 +                    verticalArrangement = Arrangement.spacedBy(2.dp),
 +                ) {
 +                    MangaContentInfo(
++                        fixedHeight = true,
 +                        title = manga.title,
 +                        author = manga.author,
 +                        artist = manga.artist,
@@ -949,17 +1010,17 @@ index d23f1e8..11ce607 100644
 +                }
 +            },
 +        ) { (cover, info), constraints ->
-+            val coverWidth = 136.dp.roundToPx()
++            // Every cover has the same size, a long title is cut with "..."
++            val coverWidth = 140.dp.roundToPx()
++            val height = 210.dp.roundToPx()
 +            val spacing = 16.dp.roundToPx()
 +            val infoPlaceable = info.measure(
-+                Constraints.fixedWidth((constraints.maxWidth - coverWidth - spacing).coerceAtLeast(0)),
++                Constraints.fixed((constraints.maxWidth - coverWidth - spacing).coerceAtLeast(0), height),
 +            )
-+            // A long title makes the cover grow with it (the image is cropped, not distorted)
-+            val height = maxOf((coverWidth / MangaCover.Book.ratio).roundToInt(), infoPlaceable.height)
 +            val coverPlaceable = cover.measure(Constraints.fixed(coverWidth, height))
 +            layout(constraints.maxWidth, height) {
 +                coverPlaceable.placeRelative(0, 0)
-+                infoPlaceable.placeRelative(coverWidth + spacing, height - infoPlaceable.height)
++                infoPlaceable.placeRelative(coverWidth + spacing, 0)
 +            }
 +        }
 +        return
@@ -968,7 +1029,7 @@ index d23f1e8..11ce607 100644
      Row(
          modifier = Modifier
              .fillMaxWidth()
-@@ -594,7 +688,7 @@ private fun MangaAndSourceTitlesSmall(
+@@ -594,7 +689,7 @@ private fun MangaAndSourceTitlesSmall(
          verticalAlignment = if (topAlignCover) Alignment.Top else Alignment.CenterVertically,
      ) {
          // KMK -->
@@ -977,7 +1038,7 @@ index d23f1e8..11ce607 100644
              MangaCover.Panorama(
                  modifier = Modifier
                      .sizeIn(maxHeight = 100.dp)
-@@ -615,28 +709,6 @@ private fun MangaAndSourceTitlesSmall(
+@@ -615,28 +710,6 @@ private fun MangaAndSourceTitlesSmall(
                  },
                  // KMK <--
              )
@@ -1006,7 +1067,7 @@ index d23f1e8..11ce607 100644
          }
          Column(
              verticalArrangement = Arrangement.spacedBy(2.dp),
-@@ -657,6 +729,7 @@ private fun MangaAndSourceTitlesSmall(
+@@ -657,6 +730,7 @@ private fun MangaAndSourceTitlesSmall(
                  onSourceClick = onSourceClick,
                  // KMK <--
              )
@@ -1014,10 +1075,93 @@ index d23f1e8..11ce607 100644
          }
      }
  }
-@@ -794,10 +867,17 @@ private fun ColumnScope.MangaContentInfo(
+@@ -679,6 +753,7 @@ private fun ColumnScope.MangaContentInfo(
+     librarySearch: (query: String) -> Unit,
+     onSourceClick: () -> Unit,
+     // KMK <--
++    fixedHeight: Boolean = false,
+ ) {
+     val context = LocalContext.current
+     // KMK -->
+@@ -717,7 +792,10 @@ private fun ColumnScope.MangaContentInfo(
+     Text(
+         text = title.ifBlank { stringResource(MR.strings.unknown_title) },
+         style = MaterialTheme.typography.titleLarge,
+-        modifier = Modifier.clickableNoIndication(
++        maxLines = 3,
++        overflow = TextOverflow.Ellipsis,
++        // In the fixed height header the title takes the space left by the rest
++        modifier = (if (fixedHeight) Modifier.weight(1f) else Modifier).clickableNoIndication(
+             onLongClick = {
+                 if (title.isNotBlank()) {
+                     // KMK -->
+@@ -731,73 +809,17 @@ private fun ColumnScope.MangaContentInfo(
+         textAlign = textAlign,
+     )
  
-     Spacer(modifier = Modifier.height(2.dp))
- 
+-    Spacer(modifier = Modifier.height(2.dp))
+-
+-    Row(
+-        modifier = Modifier.secondaryItemAlpha(),
+-        horizontalArrangement = Arrangement.spacedBy(MaterialTheme.padding.extraSmall),
+-        verticalAlignment = Alignment.CenterVertically,
+-    ) {
+-        Icon(
+-            imageVector = Icons.Filled.PersonOutline,
+-            contentDescription = null,
+-            modifier = Modifier.size(16.dp),
+-        )
+-        Text(
+-            text = author?.takeIf { it.isNotBlank() }
+-                ?: stringResource(MR.strings.unknown_author),
+-            style = MaterialTheme.typography.titleSmall,
+-            modifier = Modifier
+-                .clickableNoIndication(
+-                    onLongClick = {
+-                        if (!author.isNullOrBlank()) {
+-                            // KMK -->
+-                            tagSelected = author
+-                            showMenu = true
+-                            // KMK <--
+-                        }
+-                    },
+-                    onClick = { if (!author.isNullOrBlank()) doSearch(author, true) },
+-                ),
+-            textAlign = textAlign,
+-        )
+-    }
+-
+-    if (!artist.isNullOrBlank() && author != artist) {
+-        Row(
+-            modifier = Modifier.secondaryItemAlpha(),
+-            horizontalArrangement = Arrangement.spacedBy(MaterialTheme.padding.extraSmall),
+-            verticalAlignment = Alignment.CenterVertically,
+-        ) {
+-            Icon(
+-                imageVector = Icons.Filled.Brush,
+-                contentDescription = null,
+-                modifier = Modifier.size(16.dp),
+-            )
+-            Text(
+-                text = artist,
+-                style = MaterialTheme.typography.titleSmall,
+-                modifier = Modifier
+-                    .clickableNoIndication(
+-                        onLongClick = {
+-                            // KMK -->
+-                            tagSelected = artist
+-                            showMenu = true
+-                            // KMK <--
+-                        },
+-                        onClick = { doSearch(artist, true) },
+-                    ),
+-                textAlign = textAlign,
+-            )
+-        }
+-    }
+-
+-    Spacer(modifier = Modifier.height(2.dp))
+-
 -    Row(
 -        modifier = Modifier.secondaryItemAlpha(),
 -        verticalAlignment = Alignment.CenterVertically,
@@ -1035,7 +1179,7 @@ index d23f1e8..11ce607 100644
          Icon(
              imageVector = when (status) {
                  SManga.ONGOING.toLong() -> Icons.Outlined.Schedule
-@@ -829,7 +909,7 @@ private fun ColumnScope.MangaContentInfo(
+@@ -829,7 +851,7 @@ private fun ColumnScope.MangaContentInfo(
              )
              // KMK -->
              if (isSourceIncognito) {
@@ -1044,7 +1188,7 @@ index d23f1e8..11ce607 100644
                  Icon(
                      painter = rememberVectorPainter(ImageVector.vectorResource(R.drawable.ic_glasses_with_hat_24dp)),
                      contentDescription = stringResource(MR.strings.pref_incognito_mode),
-@@ -840,7 +920,10 @@ private fun ColumnScope.MangaContentInfo(
+@@ -840,7 +862,10 @@ private fun ColumnScope.MangaContentInfo(
                  )
              }
              // KMK <--
@@ -1056,7 +1200,7 @@ index d23f1e8..11ce607 100644
              if (isStubSource) {
                  Icon(
                      imageVector = Icons.Filled.Warning,
-@@ -868,6 +951,55 @@ private fun ColumnScope.MangaContentInfo(
+@@ -868,6 +893,55 @@ private fun ColumnScope.MangaContentInfo(
                  maxLines = 1,
              )
          }
@@ -1112,7 +1256,7 @@ index d23f1e8..11ce607 100644
      }
  }
  
-@@ -967,7 +1099,7 @@ private fun MangaSummary(
+@@ -967,7 +1041,7 @@ private fun MangaSummary(
              },
              {
                  // scrim
@@ -1121,7 +1265,7 @@ index d23f1e8..11ce607 100644
                  Box(
                      modifier = Modifier.background(Brush.verticalGradient(colors = colors)),
                      contentAlignment = Alignment.Center,
-@@ -1017,23 +1149,43 @@ private fun RowScope.MangaActionButton(
+@@ -1017,23 +1091,43 @@ private fun RowScope.MangaActionButton(
      color: Color,
      onClick: () -> Unit,
      onLongClick: (() -> Unit)? = null,
