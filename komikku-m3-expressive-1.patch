@@ -167,7 +167,7 @@ index eece59f..8cfb8b2 100644
              .selectedBackground(selected)
              .combinedClickable(
 diff --git a/app/src/main/java/eu/kanade/presentation/library/components/CommonMangaItem.kt b/app/src/main/java/eu/kanade/presentation/library/components/CommonMangaItem.kt
-index 5485474..c5bcfbe 100644
+index 5485474..2b1f731 100644
 --- a/app/src/main/java/eu/kanade/presentation/library/components/CommonMangaItem.kt
 +++ b/app/src/main/java/eu/kanade/presentation/library/components/CommonMangaItem.kt
 @@ -1,7 +1,12 @@
@@ -199,9 +199,11 @@ index 5485474..c5bcfbe 100644
  import androidx.compose.ui.layout.ContentScale
  import androidx.compose.ui.text.TextStyle
  import androidx.compose.ui.text.style.TextOverflow
-@@ -45,11 +52,11 @@ import eu.kanade.presentation.manga.components.MangaCover
+@@ -44,12 +51,13 @@ import androidx.compose.ui.unit.sp
+ import eu.kanade.presentation.manga.components.MangaCover
  import eu.kanade.presentation.manga.components.MangaCoverHide
  import eu.kanade.presentation.manga.components.RatioSwitchToPanorama
++import eu.kanade.presentation.util.pressScale
  import exh.debug.DebugToggles
 +import tachiyomi.domain.manga.model.MangaCover as MangaCoverModel
  import tachiyomi.i18n.MR
@@ -212,7 +214,7 @@ index 5485474..c5bcfbe 100644
  
  object CommonMangaItemDefaults {
      val GridHorizontalSpacer = 4.dp
-@@ -103,6 +110,7 @@ fun MangaCompactGridItem(
+@@ -103,6 +111,7 @@ fun MangaCompactGridItem(
                  // KMK -->
                  if (DebugToggles.HIDE_COVER_IMAGE_ONLY_SHOW_COLOR.enabled) {
                      MangaCoverHide.Book(
@@ -220,7 +222,7 @@ index 5485474..c5bcfbe 100644
                          modifier = Modifier
                              .fillMaxWidth(),
                          bgColor = bgColor ?: MaterialTheme.colorScheme.surface.takeIf { isSelected },
-@@ -111,6 +119,7 @@ fun MangaCompactGridItem(
+@@ -111,6 +120,7 @@ fun MangaCompactGridItem(
                  } else {
                      // KMK <--
                      MangaCover.Book(
@@ -228,7 +230,7 @@ index 5485474..c5bcfbe 100644
                          modifier = Modifier
                              // KMK -->
                              // .alpha(if (isSelected) GridSelectedCoverAlpha else coverAlpha)
-@@ -158,7 +167,7 @@ private fun BoxScope.CoverTextOverlay(
+@@ -158,7 +168,7 @@ private fun BoxScope.CoverTextOverlay(
  ) {
      Box(
          modifier = Modifier
@@ -237,7 +239,7 @@ index 5485474..c5bcfbe 100644
              .background(
                  Brush.verticalGradient(
                      0f to Color.Transparent,
-@@ -239,6 +248,7 @@ fun MangaComfortableGridItem(
+@@ -239,6 +249,7 @@ fun MangaComfortableGridItem(
                      // KMK -->
                      if (DebugToggles.HIDE_COVER_IMAGE_ONLY_SHOW_COLOR.enabled) {
                          MangaCoverHide.Book(
@@ -245,7 +247,7 @@ index 5485474..c5bcfbe 100644
                              modifier = Modifier
                                  .fillMaxWidth(),
                              bgColor = bgColor ?: MaterialTheme.colorScheme.surface.takeIf { isSelected },
-@@ -247,6 +257,7 @@ fun MangaComfortableGridItem(
+@@ -247,6 +258,7 @@ fun MangaComfortableGridItem(
                      } else {
                          if (fitToPanoramaCover && usePanoramaCover && coverIsWide) {
                              MangaCover.Panorama(
@@ -253,7 +255,7 @@ index 5485474..c5bcfbe 100644
                                  modifier = Modifier
                                      // KMK -->
                                      // .alpha(if (isSelected) GridSelectedCoverAlpha else coverAlpha)
-@@ -266,6 +277,7 @@ fun MangaComfortableGridItem(
+@@ -266,6 +278,7 @@ fun MangaComfortableGridItem(
                          } else {
                              // KMK <--
                              MangaCover.Book(
@@ -261,7 +263,7 @@ index 5485474..c5bcfbe 100644
                                  modifier = Modifier
                                      // KMK -->
                                      // .alpha(if (isSelected) GridSelectedCoverAlpha else coverAlpha)
-@@ -347,7 +359,7 @@ private fun MangaGridCover(
+@@ -347,7 +360,7 @@ private fun MangaGridCover(
          if (badgesStart != null) {
              BadgeGroup(
                  modifier = Modifier
@@ -270,7 +272,7 @@ index 5485474..c5bcfbe 100644
                      .align(Alignment.TopStart),
                  content = badgesStart,
              )
-@@ -356,7 +368,7 @@ private fun MangaGridCover(
+@@ -356,7 +369,7 @@ private fun MangaGridCover(
          if (badgesEnd != null) {
              BadgeGroup(
                  modifier = Modifier
@@ -279,25 +281,16 @@ index 5485474..c5bcfbe 100644
                      .align(Alignment.TopEnd),
                  content = badgesEnd,
              )
-@@ -395,10 +407,24 @@ private fun GridItemSelectable(
+@@ -395,10 +408,15 @@ private fun GridItemSelectable(
      modifier: Modifier = Modifier,
      content: @Composable () -> Unit,
  ) {
 +    // The card shrinks with a spring while it is pressed
 +    val interactionSource = remember { MutableInteractionSource() }
-+    val pressed by interactionSource.collectIsPressedAsState()
-+    val scale by animateFloatAsState(
-+        targetValue = if (pressed) 0.94f else 1f,
-+        animationSpec = spring(dampingRatio = 0.5f, stiffness = 600f),
-+        label = "pressScale",
-+    )
      Box(
          modifier = modifier
 -            .clip(MaterialTheme.shapes.small)
-+            .graphicsLayer {
-+                scaleX = scale
-+                scaleY = scale
-+            }
++            .pressScale(interactionSource, pressedScale = 0.9f)
 +            .clip(MaterialTheme.shapes.large)
              .combinedClickable(
 +                interactionSource = interactionSource,
@@ -305,7 +298,7 @@ index 5485474..c5bcfbe 100644
                  onClick = onClick,
                  onLongClick = onLongClick,
              )
-@@ -459,6 +485,7 @@ fun MangaListItem(
+@@ -459,6 +477,7 @@ fun MangaListItem(
          // KMK -->
          if (DebugToggles.HIDE_COVER_IMAGE_ONLY_SHOW_COLOR.enabled) {
              MangaCoverHide.Square(
@@ -313,7 +306,7 @@ index 5485474..c5bcfbe 100644
                  modifier = Modifier
                      .fillMaxHeight(),
                  bgColor = bgColor ?: MaterialTheme.colorScheme.surface.takeIf { isSelected },
-@@ -467,6 +494,7 @@ fun MangaListItem(
+@@ -467,6 +486,7 @@ fun MangaListItem(
          } else {
              // KMK <--
              MangaCover.Square(
@@ -386,19 +379,18 @@ index 6aa87a0..cbc3b1c 100644
      }
  }
 diff --git a/app/src/main/java/eu/kanade/presentation/manga/MangaScreen.kt b/app/src/main/java/eu/kanade/presentation/manga/MangaScreen.kt
-index 0e0d1f5..c278d90 100644
+index 0e0d1f5..243ba05 100644
 --- a/app/src/main/java/eu/kanade/presentation/manga/MangaScreen.kt
 +++ b/app/src/main/java/eu/kanade/presentation/manga/MangaScreen.kt
-@@ -29,7 +29,7 @@ import androidx.compose.material3.FabPosition
- import androidx.compose.material3.HorizontalDivider
- import androidx.compose.material3.Icon
- import androidx.compose.material3.MaterialTheme
--import androidx.compose.material3.SmallExtendedFloatingActionButton
-+import androidx.compose.material3.MediumExtendedFloatingActionButton
- import androidx.compose.material3.SnackbarHost
- import androidx.compose.material3.SnackbarHostState
- import androidx.compose.material3.Text
-@@ -110,6 +110,10 @@ import exh.ui.metadata.adapters.LanraragiDescription
+@@ -22,6 +22,7 @@ import androidx.compose.foundation.lazy.LazyListScope
+ import androidx.compose.foundation.lazy.items
+ import androidx.compose.foundation.lazy.rememberLazyListState
+ import androidx.compose.foundation.rememberScrollState
++import androidx.compose.foundation.shape.CircleShape
+ import androidx.compose.foundation.verticalScroll
+ import androidx.compose.material.icons.Icons
+ import androidx.compose.material.icons.filled.PlayArrow
+@@ -110,6 +111,10 @@ import exh.ui.metadata.adapters.LanraragiDescription
  import exh.ui.metadata.adapters.MangaDexDescription
  import exh.ui.metadata.adapters.NHentaiDescription
  import exh.ui.metadata.adapters.PururinDescription
@@ -409,7 +401,7 @@ index 0e0d1f5..c278d90 100644
  import tachiyomi.domain.chapter.model.Chapter
  import tachiyomi.domain.chapter.service.missingChaptersCount
  import tachiyomi.domain.library.service.LibraryPreferences
-@@ -129,10 +133,6 @@ import tachiyomi.presentation.core.util.shouldExpandFAB
+@@ -129,10 +134,6 @@ import tachiyomi.presentation.core.util.shouldExpandFAB
  import tachiyomi.source.local.isLocal
  import uy.kohesive.injekt.Injekt
  import uy.kohesive.injekt.api.get
@@ -420,26 +412,24 @@ index 0e0d1f5..c278d90 100644
  
  @Composable
  fun MangaScreen(
-@@ -529,7 +529,7 @@ private fun MangaScreenSmallImpl(
-             val isFABVisible = remember(chapters) {
+@@ -530,6 +531,7 @@ private fun MangaScreenSmallImpl(
                  chapters.fastAny { !it.chapter.read } && !isAnySelected
              }
--            SmallExtendedFloatingActionButton(
-+            MediumExtendedFloatingActionButton(
+             SmallExtendedFloatingActionButton(
++                shape = CircleShape,
                  text = {
                      val isReading = remember(state.chapters) {
                          state.chapters.fastAny { it.chapter.read }
-@@ -985,7 +985,7 @@ private fun MangaScreenLargeImpl(
-             val isFABVisible = remember(chapters) {
+@@ -986,6 +988,7 @@ private fun MangaScreenLargeImpl(
                  chapters.fastAny { !it.chapter.read } && !isAnySelected
              }
--            SmallExtendedFloatingActionButton(
-+            MediumExtendedFloatingActionButton(
+             SmallExtendedFloatingActionButton(
++                shape = CircleShape,
                  text = {
                      val isReading = remember(state.chapters) {
                          state.chapters.fastAny { it.chapter.read }
 diff --git a/app/src/main/java/eu/kanade/presentation/manga/components/MangaChapterListItem.kt b/app/src/main/java/eu/kanade/presentation/manga/components/MangaChapterListItem.kt
-index fa53c90..8c857a5 100644
+index fa53c90..66529f6 100644
 --- a/app/src/main/java/eu/kanade/presentation/manga/components/MangaChapterListItem.kt
 +++ b/app/src/main/java/eu/kanade/presentation/manga/components/MangaChapterListItem.kt
 @@ -1,6 +1,9 @@
@@ -485,7 +475,7 @@ index fa53c90..8c857a5 100644
 -        modifier = modifier.clipToBounds(),
 +        modifier = modifier
 +            .padding(horizontal = 12.dp, vertical = 2.dp)
-+            .pressScale(interactionSource, pressedScale = 0.97f)
++            .pressScale(interactionSource, pressedScale = 0.95f)
 +            .clip(RoundedCornerShape(16.dp)),
          startActions = listOfNotNull(swipeStart),
          endActions = listOfNotNull(swipeEnd),
@@ -503,7 +493,7 @@ index fa53c90..8c857a5 100644
                      onLongClick = onLongClick,
                  )
 diff --git a/app/src/main/java/eu/kanade/presentation/manga/components/MangaInfoHeader.kt b/app/src/main/java/eu/kanade/presentation/manga/components/MangaInfoHeader.kt
-index d23f1e8..d53de79 100644
+index d23f1e8..c1aaa59 100644
 --- a/app/src/main/java/eu/kanade/presentation/manga/components/MangaInfoHeader.kt
 +++ b/app/src/main/java/eu/kanade/presentation/manga/components/MangaInfoHeader.kt
 @@ -7,6 +7,7 @@ import androidx.compose.animation.graphics.res.animatedVectorResource
@@ -590,7 +580,7 @@ index d23f1e8..d53de79 100644
 +        modifier = Modifier
 +            .weight(1f)
 +            .padding(horizontal = 3.dp)
-+            .pressScale(interactionSource, pressedScale = 0.92f)
++            .pressScale(interactionSource, pressedScale = 0.88f)
 +            .clip(RoundedCornerShape(20.dp))
 +            .background(
 +                if (color == MaterialTheme.colorScheme.primary) {
@@ -1309,33 +1299,40 @@ index 44bd792..f7b3fa2 100644
              verticalAlignment = Alignment.CenterVertically,
 diff --git a/app/src/main/java/eu/kanade/presentation/util/PressScale.kt b/app/src/main/java/eu/kanade/presentation/util/PressScale.kt
 new file mode 100644
-index 0000000..020c407
+index 0000000..b45a442
 --- /dev/null
 +++ b/app/src/main/java/eu/kanade/presentation/util/PressScale.kt
-@@ -0,0 +1,25 @@
+@@ -0,0 +1,32 @@
 +package eu.kanade.presentation.util
 +
-+import androidx.compose.animation.core.animateFloatAsState
++import androidx.compose.animation.core.Animatable
 +import androidx.compose.animation.core.spring
++import androidx.compose.animation.core.tween
 +import androidx.compose.foundation.interaction.InteractionSource
-+import androidx.compose.foundation.interaction.collectIsPressedAsState
++import androidx.compose.foundation.interaction.PressInteraction
 +import androidx.compose.runtime.Composable
-+import androidx.compose.runtime.getValue
++import androidx.compose.runtime.LaunchedEffect
++import androidx.compose.runtime.remember
 +import androidx.compose.ui.Modifier
 +import androidx.compose.ui.graphics.graphicsLayer
 +
-+/** Shrinks with a spring while pressed */
++/** Shrinks while pressed and bounces back. Quick taps still show the whole animation. */
 +@Composable
-+fun Modifier.pressScale(interactionSource: InteractionSource, pressedScale: Float = 0.95f): Modifier {
-+    val pressed by interactionSource.collectIsPressedAsState()
-+    val scale by animateFloatAsState(
-+        targetValue = if (pressed) pressedScale else 1f,
-+        animationSpec = spring(dampingRatio = 0.5f, stiffness = 600f),
-+        label = "pressScale",
-+    )
++fun Modifier.pressScale(interactionSource: InteractionSource, pressedScale: Float = 0.92f): Modifier {
++    val scale = remember { Animatable(1f) }
++    LaunchedEffect(interactionSource) {
++        // Events are handled in order, so the shrink finishes before the bounce starts
++        interactionSource.interactions.collect { interaction ->
++            when (interaction) {
++                is PressInteraction.Press -> scale.animateTo(pressedScale, tween(100))
++                is PressInteraction.Release, is PressInteraction.Cancel ->
++                    scale.animateTo(1f, spring(dampingRatio = 0.35f, stiffness = 400f))
++            }
++        }
++    }
 +    return graphicsLayer {
-+        scaleX = scale
-+        scaleY = scale
++        scaleX = scale.value
++        scaleY = scale.value
 +    }
 +}
 diff --git a/app/src/main/java/eu/kanade/tachiyomi/ui/home/HomeScreen.kt b/app/src/main/java/eu/kanade/tachiyomi/ui/home/HomeScreen.kt
