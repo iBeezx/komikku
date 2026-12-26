@@ -379,7 +379,7 @@ index 6aa87a0..cbc3b1c 100644
      }
  }
 diff --git a/app/src/main/java/eu/kanade/presentation/manga/MangaScreen.kt b/app/src/main/java/eu/kanade/presentation/manga/MangaScreen.kt
-index 0e0d1f5..243ba05 100644
+index 0e0d1f5..2ec2ac1 100644
 --- a/app/src/main/java/eu/kanade/presentation/manga/MangaScreen.kt
 +++ b/app/src/main/java/eu/kanade/presentation/manga/MangaScreen.kt
 @@ -22,6 +22,7 @@ import androidx.compose.foundation.lazy.LazyListScope
@@ -390,7 +390,27 @@ index 0e0d1f5..243ba05 100644
  import androidx.compose.foundation.verticalScroll
  import androidx.compose.material.icons.Icons
  import androidx.compose.material.icons.filled.PlayArrow
-@@ -110,6 +111,10 @@ import exh.ui.metadata.adapters.LanraragiDescription
+@@ -29,7 +30,7 @@ import androidx.compose.material3.FabPosition
+ import androidx.compose.material3.HorizontalDivider
+ import androidx.compose.material3.Icon
+ import androidx.compose.material3.MaterialTheme
+-import androidx.compose.material3.SmallExtendedFloatingActionButton
++import androidx.compose.material3.MediumExtendedFloatingActionButton
+ import androidx.compose.material3.SnackbarHost
+ import androidx.compose.material3.SnackbarHostState
+ import androidx.compose.material3.Text
+@@ -74,8 +75,10 @@ import eu.kanade.presentation.manga.components.ExpandableMangaDescription
+ import eu.kanade.presentation.manga.components.MangaActionRow
+ import eu.kanade.presentation.manga.components.MangaBottomActionMenu
+ import eu.kanade.presentation.manga.components.MangaChapterListItem
++import eu.kanade.presentation.manga.components.MangaFavoriteButton
+ import eu.kanade.presentation.manga.components.MangaInfoBox
+ import eu.kanade.presentation.manga.components.MangaInfoButtons
++import eu.kanade.presentation.manga.components.MangaProgressCard
+ import eu.kanade.presentation.manga.components.MangaToolbar
+ import eu.kanade.presentation.manga.components.MissingChapterCountListItem
+ import eu.kanade.presentation.manga.components.OutlinedButtonWithArrow
+@@ -110,6 +113,10 @@ import exh.ui.metadata.adapters.LanraragiDescription
  import exh.ui.metadata.adapters.MangaDexDescription
  import exh.ui.metadata.adapters.NHentaiDescription
  import exh.ui.metadata.adapters.PururinDescription
@@ -401,7 +421,7 @@ index 0e0d1f5..243ba05 100644
  import tachiyomi.domain.chapter.model.Chapter
  import tachiyomi.domain.chapter.service.missingChaptersCount
  import tachiyomi.domain.library.service.LibraryPreferences
-@@ -129,10 +134,6 @@ import tachiyomi.presentation.core.util.shouldExpandFAB
+@@ -129,10 +136,6 @@ import tachiyomi.presentation.core.util.shouldExpandFAB
  import tachiyomi.source.local.isLocal
  import uy.kohesive.injekt.Injekt
  import uy.kohesive.injekt.api.get
@@ -412,22 +432,84 @@ index 0e0d1f5..243ba05 100644
  
  @Composable
  fun MangaScreen(
-@@ -530,6 +531,7 @@ private fun MangaScreenSmallImpl(
+@@ -529,7 +532,8 @@ private fun MangaScreenSmallImpl(
+             val isFABVisible = remember(chapters) {
                  chapters.fastAny { !it.chapter.read } && !isAnySelected
              }
-             SmallExtendedFloatingActionButton(
+-            SmallExtendedFloatingActionButton(
++            MediumExtendedFloatingActionButton(
 +                shape = CircleShape,
                  text = {
                      val isReading = remember(state.chapters) {
                          state.chapters.fastAny { it.chapter.read }
-@@ -986,6 +988,7 @@ private fun MangaScreenLargeImpl(
+@@ -630,6 +634,23 @@ private fun MangaScreenSmallImpl(
+                             onCoverLoaded = onCoverLoaded,
+                             coverRatio = coverRatio,
+                             // KMK <--
++                            favoriteButton = {
++                                MangaFavoriteButton(
++                                    favorite = state.manga.favorite,
++                                    onClick = onAddToLibraryClicked,
++                                    onLongClick = onEditCategoryClicked,
++                                )
++                            },
++                        )
++                    }
++
++                    item(
++                        key = "progress_card",
++                        contentType = "progress_card",
++                    ) {
++                        MangaProgressCard(
++                            readCount = state.chapters.count { it.chapter.read },
++                            totalCount = state.chapters.size,
+                         )
+                     }
+ 
+@@ -655,6 +676,7 @@ private fun MangaScreenSmallImpl(
+                             status = state.manga.status,
+                             interval = state.manga.fetchInterval,
+                             // KMK <--
++                            showFavorite = false,
+                         )
+                     }
+ 
+@@ -985,7 +1007,8 @@ private fun MangaScreenLargeImpl(
+             val isFABVisible = remember(chapters) {
                  chapters.fastAny { !it.chapter.read } && !isAnySelected
              }
-             SmallExtendedFloatingActionButton(
+-            SmallExtendedFloatingActionButton(
++            MediumExtendedFloatingActionButton(
 +                shape = CircleShape,
                  text = {
                      val isReading = remember(state.chapters) {
                          state.chapters.fastAny { it.chapter.read }
+@@ -1082,6 +1105,17 @@ private fun MangaScreenLargeImpl(
+                             onCoverLoaded = onCoverLoaded,
+                             coverRatio = coverRatio,
+                             // KMK <--
++                            favoriteButton = {
++                                MangaFavoriteButton(
++                                    favorite = state.manga.favorite,
++                                    onClick = onAddToLibraryClicked,
++                                    onLongClick = onEditCategoryClicked,
++                                )
++                            },
++                        )
++                        MangaProgressCard(
++                            readCount = state.chapters.count { it.chapter.read },
++                            totalCount = state.chapters.size,
+                         )
+                         MangaActionRow(
+                             favorite = state.manga.favorite,
+@@ -1101,6 +1135,7 @@ private fun MangaScreenLargeImpl(
+                             status = state.manga.status,
+                             interval = state.manga.fetchInterval,
+                             // KMK <--
++                            showFavorite = false,
+                         )
+                         // SY -->
+                         metadataDescription?.invoke(
 diff --git a/app/src/main/java/eu/kanade/presentation/manga/components/MangaChapterListItem.kt b/app/src/main/java/eu/kanade/presentation/manga/components/MangaChapterListItem.kt
 index fa53c90..66529f6 100644
 --- a/app/src/main/java/eu/kanade/presentation/manga/components/MangaChapterListItem.kt
@@ -493,26 +575,35 @@ index fa53c90..66529f6 100644
                      onLongClick = onLongClick,
                  )
 diff --git a/app/src/main/java/eu/kanade/presentation/manga/components/MangaInfoHeader.kt b/app/src/main/java/eu/kanade/presentation/manga/components/MangaInfoHeader.kt
-index d23f1e8..c1aaa59 100644
+index d23f1e8..9e78167 100644
 --- a/app/src/main/java/eu/kanade/presentation/manga/components/MangaInfoHeader.kt
 +++ b/app/src/main/java/eu/kanade/presentation/manga/components/MangaInfoHeader.kt
-@@ -7,6 +7,7 @@ import androidx.compose.animation.graphics.res.animatedVectorResource
+@@ -7,6 +7,8 @@ import androidx.compose.animation.graphics.res.animatedVectorResource
  import androidx.compose.animation.graphics.res.rememberAnimatedVectorPainter
  import androidx.compose.animation.graphics.vector.AnimatedImageVector
  import androidx.compose.foundation.background
++import androidx.compose.foundation.combinedClickable
 +import androidx.compose.foundation.interaction.MutableInteractionSource
  import androidx.compose.foundation.layout.Arrangement
  import androidx.compose.foundation.layout.Box
  import androidx.compose.foundation.layout.Column
-@@ -23,6 +24,7 @@ import androidx.compose.foundation.layout.size
+@@ -18,11 +20,15 @@ import androidx.compose.foundation.layout.RowScope
+ import androidx.compose.foundation.layout.Spacer
+ import androidx.compose.foundation.layout.fillMaxWidth
+ import androidx.compose.foundation.layout.height
++import androidx.compose.foundation.layout.heightIn
+ import androidx.compose.foundation.layout.padding
+ import androidx.compose.foundation.layout.size
  import androidx.compose.foundation.layout.sizeIn
++import androidx.compose.foundation.layout.width
  import androidx.compose.foundation.lazy.LazyRow
  import androidx.compose.foundation.lazy.items
++import androidx.compose.foundation.shape.CircleShape
 +import androidx.compose.foundation.shape.RoundedCornerShape
  import androidx.compose.foundation.text.appendInlineContent
  import androidx.compose.foundation.text.selection.SelectionContainer
  import androidx.compose.material.icons.Icons
-@@ -63,6 +65,7 @@ import androidx.compose.ui.Alignment
+@@ -63,6 +69,7 @@ import androidx.compose.ui.Alignment
  import androidx.compose.ui.Modifier
  import androidx.compose.ui.draw.alpha
  import androidx.compose.ui.draw.blur
@@ -520,7 +611,7 @@ index d23f1e8..c1aaa59 100644
  import androidx.compose.ui.draw.clipToBounds
  import androidx.compose.ui.draw.drawWithContent
  import androidx.compose.ui.graphics.Brush
-@@ -91,9 +94,13 @@ import com.mikepenz.markdown.model.markdownAnnotatorConfig
+@@ -91,9 +98,13 @@ import com.mikepenz.markdown.model.markdownAnnotatorConfig
  import com.mikepenz.markdown.utils.getUnescapedTextInNode
  import eu.kanade.domain.ui.UiPreferences
  import eu.kanade.presentation.components.DropdownMenu
@@ -534,7 +625,7 @@ index d23f1e8..c1aaa59 100644
  import org.intellij.markdown.MarkdownElementTypes
  import org.intellij.markdown.MarkdownTokenTypes
  import org.intellij.markdown.ast.findChildOfType
-@@ -101,6 +108,7 @@ import tachiyomi.domain.library.service.LibraryPreferences
+@@ -101,6 +112,7 @@ import tachiyomi.domain.library.service.LibraryPreferences
  import tachiyomi.domain.library.service.LibraryPreferences.Companion.MANGA_NON_COMPLETED
  import tachiyomi.domain.manga.interactor.FetchInterval
  import tachiyomi.domain.manga.model.Manga
@@ -542,7 +633,7 @@ index d23f1e8..c1aaa59 100644
  import tachiyomi.i18n.MR
  import tachiyomi.i18n.kmk.KMR
  import tachiyomi.i18n.sy.SYMR
-@@ -114,10 +122,6 @@ import tachiyomi.presentation.core.util.collectAsState
+@@ -114,10 +126,6 @@ import tachiyomi.presentation.core.util.collectAsState
  import tachiyomi.presentation.core.util.secondaryItemAlpha
  import uy.kohesive.injekt.Injekt
  import uy.kohesive.injekt.api.get
@@ -553,18 +644,243 @@ index d23f1e8..c1aaa59 100644
  
  @Composable
  fun MangaInfoBox(
-@@ -276,7 +280,7 @@ fun MangaActionRow(
+@@ -138,6 +146,7 @@ fun MangaInfoBox(
+     onCoverLoaded: (DomainMangaCover) -> Unit,
+     coverRatio: MutableFloatState,
+     // KMK <--
++    favoriteButton: @Composable () -> Unit = {},
+ ) {
+     // KMK -->
+     val usePanoramaCover by Injekt.get<UiPreferences>().usePanoramaCoverMangaInfo.collectAsState()
+@@ -177,10 +186,10 @@ fun MangaInfoBox(
+                 }
+                 // KMK -->
+                 .background(MaterialTheme.colorScheme.surfaceTint.copy(alpha = 0.4f))
+-                .blur(7.dp)
++                .blur(24.dp)
+                 // .blur(4.dp)
+                 // KMK <--
+-                .alpha(0.2f),
++                .alpha(0.45f),
+         )
+ 
+         // Manga & source info
+@@ -204,6 +213,7 @@ fun MangaInfoBox(
+                     usePanoramaCover = usePanoramaCover,
+                     topAlignCover = topAlignCover,
+                     // KMK <--
++                    favoriteButton = favoriteButton,
+                 )
+             } else {
+                 MangaAndSourceTitlesLarge(
+@@ -249,6 +259,7 @@ fun MangaActionRow(
+     interval: Int,
+     // KMK <--
+     modifier: Modifier = Modifier,
++    showFavorite: Boolean = true,
+ ) {
+     // KMK -->
+     val libraryPreferences: LibraryPreferences = Injekt.get()
+@@ -276,18 +287,21 @@ fun MangaActionRow(
          }
      }
  
 -    Row(modifier = modifier.padding(start = 16.dp, top = 8.dp, end = 16.dp)) {
-+    Row(modifier = modifier.padding(start = 16.dp, top = 20.dp, end = 16.dp)) {
+-        MangaActionButton(
+-            title = if (favorite) {
+-                stringResource(MR.strings.in_library)
+-            } else {
+-                stringResource(MR.strings.add_to_library)
+-            },
+-            icon = if (favorite) Icons.Filled.Favorite else Icons.Outlined.FavoriteBorder,
+-            color = if (favorite) MaterialTheme.colorScheme.primary else defaultActionButtonColor,
+-            onClick = onAddToLibraryClicked,
+-            onLongClick = onEditCategory,
+-        )
++    Row(modifier = modifier.padding(horizontal = 13.dp, vertical = 4.dp)) {
++        if (showFavorite) {
++            MangaActionButton(
++                title = if (favorite) {
++                    stringResource(MR.strings.in_library)
++                } else {
++                    stringResource(MR.strings.add_to_library)
++                },
++                icon = if (favorite) Icons.Filled.Favorite else Icons.Outlined.FavoriteBorder,
++                color = if (favorite) MaterialTheme.colorScheme.primary else defaultActionButtonColor,
++                onClick = onAddToLibraryClicked,
++                onLongClick = onEditCategory,
++                weight = 1.7f,
++            )
++        }
          MangaActionButton(
-             title = if (favorite) {
-                 stringResource(MR.strings.in_library)
-@@ -1018,22 +1022,41 @@ private fun RowScope.MangaActionButton(
+             title = when (nextUpdateDays) {
+                 null -> stringResource(MR.strings.not_applicable)
+@@ -368,13 +382,25 @@ fun ExpandableMangaDescription(
+     val uiPreferences = Injekt.get<UiPreferences>()
+     val pureDarkMode = uiPreferences.themeDarkAmoled.get()
+     // KMK <--
+-    Column(modifier = modifier) {
++    // The description and genres sit in their own card
++    Column(
++        modifier = modifier
++            .padding(horizontal = 16.dp, vertical = 8.dp)
++            .clip(RoundedCornerShape(24.dp))
++            .background(MaterialTheme.colorScheme.surfaceContainer),
++    ) {
+         val (expanded, onExpanded) = rememberSaveable {
+             mutableStateOf(defaultExpandState)
+         }
+         val desc =
+             description.takeIf { !it.isNullOrBlank() } ?: stringResource(MR.strings.description_placeholder)
+ 
++        Text(
++            text = stringResource(KMR.strings.manga_description_title),
++            style = MaterialTheme.typography.titleLarge,
++            modifier = Modifier.padding(start = 16.dp, top = 16.dp, end = 16.dp),
++        )
++
+         MangaSummary(
+             description = desc,
+             expanded = expanded,
+@@ -585,6 +611,7 @@ private fun MangaAndSourceTitlesSmall(
+     usePanoramaCover: Boolean = false,
+     topAlignCover: Boolean = false,
+     // KMK <--
++    favoriteButton: @Composable () -> Unit = {},
+ ) {
+     Row(
+         modifier = Modifier
+@@ -618,8 +645,9 @@ private fun MangaAndSourceTitlesSmall(
+         } else {
+             // KMK <--
+             MangaCover.Book(
++                shape = RoundedCornerShape(24.dp),
+                 modifier = Modifier
+-                    .sizeIn(maxWidth = 100.dp)
++                    .sizeIn(maxWidth = 136.dp)
+                     // KMK -->
+                     .align(if (topAlignCover) Alignment.Top else Alignment.CenterVertically),
+                 // KMK <--
+@@ -657,6 +685,7 @@ private fun MangaAndSourceTitlesSmall(
+                 onSourceClick = onSourceClick,
+                 // KMK <--
+             )
++            favoriteButton()
+         }
+     }
+ }
+@@ -794,10 +823,17 @@ private fun ColumnScope.MangaContentInfo(
+ 
+     Spacer(modifier = Modifier.height(2.dp))
+ 
+-    Row(
+-        modifier = Modifier.secondaryItemAlpha(),
+-        verticalAlignment = Alignment.CenterVertically,
++    FlowRow(
++        modifier = Modifier
++            .fillMaxWidth()
++            .padding(top = 8.dp),
++        horizontalArrangement = Arrangement.spacedBy(
++            8.dp,
++            if (textAlign == TextAlign.Center) Alignment.CenterHorizontally else Alignment.Start,
++        ),
++        verticalArrangement = Arrangement.spacedBy(8.dp),
+     ) {
++        InfoPill {
+         Icon(
+             imageVector = when (status) {
+                 SManga.ONGOING.toLong() -> Icons.Outlined.Schedule
+@@ -829,7 +865,7 @@ private fun ColumnScope.MangaContentInfo(
+             )
+             // KMK -->
+             if (isSourceIncognito) {
+-                DotSeparatorText()
++                Spacer(modifier = Modifier.width(6.dp))
+                 Icon(
+                     painter = rememberVectorPainter(ImageVector.vectorResource(R.drawable.ic_glasses_with_hat_24dp)),
+                     contentDescription = stringResource(MR.strings.pref_incognito_mode),
+@@ -840,7 +876,10 @@ private fun ColumnScope.MangaContentInfo(
+                 )
+             }
+             // KMK <--
+-            DotSeparatorText()
++        }
++        }
++        InfoPill {
++        ProvideTextStyle(MaterialTheme.typography.bodyMedium) {
+             if (isStubSource) {
+                 Icon(
+                     imageVector = Icons.Filled.Warning,
+@@ -868,6 +907,55 @@ private fun ColumnScope.MangaContentInfo(
+                 maxLines = 1,
+             )
+         }
++        }
++    }
++}
++
++@Composable
++private fun InfoPill(content: @Composable RowScope.() -> Unit) {
++    Row(
++        modifier = Modifier
++            .clip(CircleShape)
++            .background(MaterialTheme.colorScheme.surfaceContainerHigh)
++            .padding(horizontal = 14.dp, vertical = 8.dp),
++        verticalAlignment = Alignment.CenterVertically,
++        content = content,
++    )
++}
++
++@Composable
++fun MangaFavoriteButton(
++    favorite: Boolean,
++    onClick: () -> Unit,
++    onLongClick: (() -> Unit)?,
++    modifier: Modifier = Modifier,
++) {
++    val colors = MaterialTheme.colorScheme
++    val contentColor = if (favorite) colors.onPrimary else colors.primary
++    Row(
++        modifier = modifier
++            .fillMaxWidth()
++            .padding(top = 12.dp)
++            .clip(CircleShape)
++            .background(if (favorite) colors.primary else colors.surfaceContainerHigh)
++            .combinedClickable(onClick = onClick, onLongClick = onLongClick)
++            .heightIn(min = 52.dp)
++            .padding(horizontal = 16.dp),
++        horizontalArrangement = Arrangement.Center,
++        verticalAlignment = Alignment.CenterVertically,
++    ) {
++        Icon(
++            imageVector = if (favorite) Icons.Filled.Favorite else Icons.Outlined.FavoriteBorder,
++            contentDescription = null,
++            tint = contentColor,
++            modifier = Modifier.size(20.dp),
++        )
++        Spacer(Modifier.width(8.dp))
++        Text(
++            text = stringResource(if (favorite) MR.strings.in_library else MR.strings.add_to_library),
++            style = MaterialTheme.typography.titleSmall,
++            color = contentColor,
++        )
+     }
+ }
+ 
+@@ -967,7 +1055,7 @@ private fun MangaSummary(
+             },
+             {
+                 // scrim
+-                val colors = listOf(Color.Transparent, MaterialTheme.colorScheme.background)
++                val colors = listOf(Color.Transparent, MaterialTheme.colorScheme.surfaceContainer)
+                 Box(
+                     modifier = Modifier.background(Brush.verticalGradient(colors = colors)),
+                     contentAlignment = Alignment.Center,
+@@ -1017,23 +1105,43 @@ private fun RowScope.MangaActionButton(
+     color: Color,
      onClick: () -> Unit,
      onLongClick: (() -> Unit)? = null,
++    weight: Float = 1f,
  ) {
 +    // Readable content on both the filled and the tonal background
 +    val contentColor = if (color == MaterialTheme.colorScheme.primary) {
@@ -578,10 +894,10 @@ index d23f1e8..c1aaa59 100644
          onClick = onClick,
 -        modifier = Modifier.weight(1f),
 +        modifier = Modifier
-+            .weight(1f)
++            .weight(weight)
 +            .padding(horizontal = 3.dp)
-+            .pressScale(interactionSource, pressedScale = 0.88f)
-+            .clip(RoundedCornerShape(20.dp))
++            .pressScale(interactionSource)
++            .clip(RoundedCornerShape(28.dp))
 +            .background(
 +                if (color == MaterialTheme.colorScheme.primary) {
 +                    MaterialTheme.colorScheme.primary
@@ -607,6 +923,91 @@ index d23f1e8..c1aaa59 100644
                  fontSize = 12.sp,
                  textAlign = TextAlign.Center,
              )
+diff --git a/app/src/main/java/eu/kanade/presentation/manga/components/MangaProgressCard.kt b/app/src/main/java/eu/kanade/presentation/manga/components/MangaProgressCard.kt
+new file mode 100644
+index 0000000..4d06f33
+--- /dev/null
++++ b/app/src/main/java/eu/kanade/presentation/manga/components/MangaProgressCard.kt
+@@ -0,0 +1,79 @@
++package eu.kanade.presentation.manga.components
++
++import androidx.compose.animation.core.animateFloatAsState
++import androidx.compose.foundation.layout.Arrangement
++import androidx.compose.foundation.layout.Column
++import androidx.compose.foundation.layout.Row
++import androidx.compose.foundation.layout.fillMaxWidth
++import androidx.compose.foundation.layout.padding
++import androidx.compose.foundation.layout.size
++import androidx.compose.foundation.shape.RoundedCornerShape
++import androidx.compose.material.icons.Icons
++import androidx.compose.material.icons.automirrored.filled.MenuBook
++import androidx.compose.material3.Icon
++import androidx.compose.material3.LinearWavyProgressIndicator
++import androidx.compose.material3.MaterialTheme
++import androidx.compose.material3.Surface
++import androidx.compose.material3.Text
++import androidx.compose.runtime.Composable
++import androidx.compose.runtime.getValue
++import androidx.compose.ui.Alignment
++import androidx.compose.ui.Modifier
++import androidx.compose.ui.unit.dp
++import tachiyomi.i18n.kmk.KMR
++import tachiyomi.presentation.core.i18n.stringResource
++
++@Composable
++fun MangaProgressCard(
++    readCount: Int,
++    totalCount: Int,
++    modifier: Modifier = Modifier,
++) {
++    if (totalCount <= 0) return
++    val progress = readCount.toFloat() / totalCount
++    val animatedProgress by animateFloatAsState(
++        targetValue = progress,
++        animationSpec = MaterialTheme.motionScheme.slowSpatialSpec(),
++        label = "readingProgress",
++    )
++    Surface(
++        modifier = modifier
++            .fillMaxWidth()
++            .padding(horizontal = 16.dp, vertical = 8.dp),
++        shape = RoundedCornerShape(24.dp),
++        color = MaterialTheme.colorScheme.surfaceContainer,
++    ) {
++        Column(
++            modifier = Modifier.padding(20.dp),
++            verticalArrangement = Arrangement.spacedBy(14.dp),
++        ) {
++            Row(
++                horizontalArrangement = Arrangement.spacedBy(12.dp),
++                verticalAlignment = Alignment.CenterVertically,
++            ) {
++                Icon(
++                    imageVector = Icons.AutoMirrored.Filled.MenuBook,
++                    contentDescription = null,
++                    tint = MaterialTheme.colorScheme.primary,
++                    modifier = Modifier.size(22.dp),
++                )
++                Text(
++                    text = stringResource(KMR.strings.manga_reading_progress, readCount, totalCount),
++                    style = MaterialTheme.typography.titleSmall,
++                    modifier = Modifier.weight(1f),
++                )
++                Text(
++                    text = "${(progress * 100).toInt()}%",
++                    style = MaterialTheme.typography.titleLarge,
++                    color = MaterialTheme.colorScheme.primary,
++                )
++            }
++            LinearWavyProgressIndicator(
++                progress = { animatedProgress.coerceIn(0f, 1f) },
++                modifier = Modifier.fillMaxWidth(),
++                // The wave stays still, so nothing moves on its own
++                waveSpeed = 0.dp,
++            )
++        }
++    }
++}
 diff --git a/app/src/main/java/eu/kanade/presentation/manga/components/NamespaceTags.kt b/app/src/main/java/eu/kanade/presentation/manga/components/NamespaceTags.kt
 index 809322e..4a3b126 100644
 --- a/app/src/main/java/eu/kanade/presentation/manga/components/NamespaceTags.kt
@@ -1249,8 +1650,36 @@ index 73a61f5..ff37c20 100644
                          .background(backgroundColor)
                          .padding(horizontal = MaterialTheme.padding.small)
                          .windowInsetsPadding(WindowInsets.navigationBars),
+diff --git a/app/src/main/java/eu/kanade/presentation/theme/CalmMotionScheme.kt b/app/src/main/java/eu/kanade/presentation/theme/CalmMotionScheme.kt
+new file mode 100644
+index 0000000..686664c
+--- /dev/null
++++ b/app/src/main/java/eu/kanade/presentation/theme/CalmMotionScheme.kt
+@@ -0,0 +1,22 @@
++package eu.kanade.presentation.theme
++
++import androidx.compose.animation.core.FiniteAnimationSpec
++import androidx.compose.animation.core.Spring
++import androidx.compose.animation.core.spring
++import androidx.compose.material3.MotionScheme
++
++/**
++ * Expressive shapes and components, but with critically damped springs: nothing overshoots.
++ * To make the app slower or faster, change the spatial stiffness values (lower is slower).
++ */
++object CalmMotionScheme : MotionScheme {
++    private fun <T> calm(stiffness: Float): FiniteAnimationSpec<T> =
++        spring(dampingRatio = Spring.DampingRatioNoBouncy, stiffness = stiffness)
++
++    override fun <T> defaultSpatialSpec(): FiniteAnimationSpec<T> = calm(380f)
++    override fun <T> fastSpatialSpec(): FiniteAnimationSpec<T> = calm(700f)
++    override fun <T> slowSpatialSpec(): FiniteAnimationSpec<T> = calm(200f)
++    override fun <T> defaultEffectsSpec(): FiniteAnimationSpec<T> = calm(1600f)
++    override fun <T> fastEffectsSpec(): FiniteAnimationSpec<T> = calm(3800f)
++    override fun <T> slowEffectsSpec(): FiniteAnimationSpec<T> = calm(800f)
++}
 diff --git a/app/src/main/java/eu/kanade/presentation/theme/TachiyomiTheme.kt b/app/src/main/java/eu/kanade/presentation/theme/TachiyomiTheme.kt
-index 846956d..c08032f 100644
+index 846956d..0bfcc05 100644
 --- a/app/src/main/java/eu/kanade/presentation/theme/TachiyomiTheme.kt
 +++ b/app/src/main/java/eu/kanade/presentation/theme/TachiyomiTheme.kt
 @@ -2,14 +2,18 @@ package eu.kanade.presentation.theme
@@ -1272,10 +1701,19 @@ index 846956d..c08032f 100644
  import com.materialkolor.DynamicMaterialExpressiveTheme
  import eu.kanade.domain.ui.UiPreferences
  import eu.kanade.domain.ui.model.AppTheme
-@@ -103,6 +107,19 @@ private fun BaseTachiyomiTheme(
+@@ -69,6 +73,7 @@ fun TachiyomiTheme(
+         val isAmoled = amoled ?: uiPreferences.themeDarkAmoled.get()
+         DynamicMaterialExpressiveTheme(
+             seedColor = seedColor,
++            motionScheme = CalmMotionScheme,
+             isAmoled = isAmoled,
+             style = uiPreferences.themeCoverBasedStyle.get(),
+             typography = typography,
+@@ -103,6 +108,20 @@ private fun BaseTachiyomiTheme(
                  isAmoled = isAmoled,
              )
          },
++        motionScheme = CalmMotionScheme,
 +        // Emphasized titles
 +        typography = Typography().run {
 +            copy(
@@ -1353,62 +1791,9 @@ index 44bd792..f7b3fa2 100644
                      horizontal = MaterialTheme.padding.medium,
                  ),
              verticalAlignment = Alignment.CenterVertically,
-diff --git a/app/src/main/java/eu/kanade/presentation/util/Navigator.kt b/app/src/main/java/eu/kanade/presentation/util/Navigator.kt
-index 8c17e50..cf8ceb8 100644
---- a/app/src/main/java/eu/kanade/presentation/util/Navigator.kt
-+++ b/app/src/main/java/eu/kanade/presentation/util/Navigator.kt
-@@ -4,10 +4,20 @@ import androidx.activity.compose.BackHandler
- import androidx.compose.animation.AnimatedContent
- import androidx.compose.animation.AnimatedContentTransitionScope
- import androidx.compose.animation.ContentTransform
-+import androidx.compose.animation.core.spring
-+import androidx.compose.animation.core.tween
-+import androidx.compose.animation.fadeIn
-+import androidx.compose.animation.fadeOut
-+import androidx.compose.animation.scaleIn
-+import androidx.compose.animation.scaleOut
-+import androidx.compose.animation.slideInHorizontally
-+import androidx.compose.animation.slideOutHorizontally
-+import androidx.compose.animation.togetherWith
- import androidx.compose.runtime.Composable
- import androidx.compose.runtime.ProvidableCompositionLocal
- import androidx.compose.runtime.staticCompositionLocalOf
- import androidx.compose.ui.Modifier
-+import androidx.compose.ui.unit.IntOffset
- import cafe.adriel.voyager.core.model.ScreenModel
- import cafe.adriel.voyager.core.model.ScreenModelStore
- import cafe.adriel.voyager.core.screen.Screen
-@@ -65,14 +75,22 @@ fun DefaultNavigatorScreenTransition(
-     navigator: Navigator,
-     modifier: Modifier = Modifier,
- ) {
--    val slideDistance = rememberSlideDistance()
-     ScreenTransition(
-         navigator = navigator,
-         transition = {
--            materialSharedAxisX(
--                forward = navigator.lastEvent != StackEvent.Pop,
--                slideDistance = slideDistance,
--            )
-+            // Springy slide and zoom, mirrored when going back
-+            val direction = if (navigator.lastEvent != StackEvent.Pop) 1 else -1
-+            val slide = spring<IntOffset>(dampingRatio = 0.8f, stiffness = 300f)
-+            val zoom = spring<Float>(dampingRatio = 0.7f, stiffness = 300f)
-+            (
-+                slideInHorizontally(slide) { direction * it / 3 } +
-+                    scaleIn(zoom, initialScale = 0.85f) +
-+                    fadeIn(tween(220))
-+                ) togetherWith (
-+                slideOutHorizontally(slide) { -direction * it / 4 } +
-+                    scaleOut(zoom, targetScale = 0.9f) +
-+                    fadeOut(tween(150))
-+                )
-         },
-         modifier = modifier,
-     )
 diff --git a/app/src/main/java/eu/kanade/presentation/util/PressScale.kt b/app/src/main/java/eu/kanade/presentation/util/PressScale.kt
 new file mode 100644
-index 0000000..b45a442
+index 0000000..2730f18
 --- /dev/null
 +++ b/app/src/main/java/eu/kanade/presentation/util/PressScale.kt
 @@ -0,0 +1,32 @@
@@ -1425,9 +1810,9 @@ index 0000000..b45a442
 +import androidx.compose.ui.Modifier
 +import androidx.compose.ui.graphics.graphicsLayer
 +
-+/** Shrinks while pressed and bounces back. Quick taps still show the whole animation. */
++/** Shrinks slightly while pressed and returns without bouncing. Quick taps still show the whole animation. */
 +@Composable
-+fun Modifier.pressScale(interactionSource: InteractionSource, pressedScale: Float = 0.92f): Modifier {
++fun Modifier.pressScale(interactionSource: InteractionSource, pressedScale: Float = 0.96f): Modifier {
 +    val scale = remember { Animatable(1f) }
 +    LaunchedEffect(interactionSource) {
 +        // Events are handled in order, so the shrink finishes before the bounce starts
@@ -1435,7 +1820,7 @@ index 0000000..b45a442
 +            when (interaction) {
 +                is PressInteraction.Press -> scale.animateTo(pressedScale, tween(100))
 +                is PressInteraction.Release, is PressInteraction.Cancel ->
-+                    scale.animateTo(1f, spring(dampingRatio = 0.35f, stiffness = 400f))
++                    scale.animateTo(1f, spring(dampingRatio = 1f, stiffness = 500f))
 +            }
 +        }
 +    }
@@ -1445,20 +1830,10 @@ index 0000000..b45a442
 +    }
 +}
 diff --git a/app/src/main/java/eu/kanade/tachiyomi/ui/home/HomeScreen.kt b/app/src/main/java/eu/kanade/tachiyomi/ui/home/HomeScreen.kt
-index 353c21e..9908472 100644
+index 353c21e..4c03e3a 100644
 --- a/app/src/main/java/eu/kanade/tachiyomi/ui/home/HomeScreen.kt
 +++ b/app/src/main/java/eu/kanade/tachiyomi/ui/home/HomeScreen.kt
-@@ -3,20 +3,29 @@ package eu.kanade.tachiyomi.ui.home
- import androidx.activity.compose.BackHandler
- import androidx.compose.animation.AnimatedContent
- import androidx.compose.animation.AnimatedVisibility
-+import androidx.compose.animation.core.Animatable
-+import androidx.compose.animation.core.spring
-+import androidx.compose.animation.core.tween
- import androidx.compose.animation.expandVertically
-+import androidx.compose.animation.fadeIn
-+import androidx.compose.animation.fadeOut
-+import androidx.compose.animation.scaleIn
+@@ -7,16 +7,19 @@ import androidx.compose.animation.expandVertically
  import androidx.compose.animation.shrinkVertically
  import androidx.compose.animation.togetherWith
  import androidx.compose.foundation.layout.Box
@@ -1480,12 +1855,11 @@ index 353c21e..9908472 100644
  import androidx.compose.material3.Text
  import androidx.compose.runtime.Composable
  import androidx.compose.runtime.CompositionLocalProvider
-@@ -26,9 +35,12 @@ import androidx.compose.runtime.produceState
+@@ -26,9 +29,11 @@ import androidx.compose.runtime.produceState
  import androidx.compose.runtime.remember
  import androidx.compose.runtime.rememberCoroutineScope
  import androidx.compose.ui.Modifier
 +import androidx.compose.ui.graphics.Color
-+import androidx.compose.ui.graphics.graphicsLayer
  import androidx.compose.ui.semantics.contentDescription
  import androidx.compose.ui.semantics.semantics
  import androidx.compose.ui.text.style.TextOverflow
@@ -1493,7 +1867,7 @@ index 353c21e..9908472 100644
  import androidx.compose.ui.util.fastFilter
  import androidx.compose.ui.util.fastForEach
  import cafe.adriel.voyager.navigator.LocalNavigator
-@@ -58,7 +70,6 @@ import soup.compose.material.motion.animation.materialFadeThroughIn
+@@ -58,7 +63,6 @@ import soup.compose.material.motion.animation.materialFadeThroughIn
  import soup.compose.material.motion.animation.materialFadeThroughOut
  import tachiyomi.domain.library.service.LibraryPreferences
  import tachiyomi.i18n.MR
@@ -1501,7 +1875,7 @@ index 353c21e..9908472 100644
  import tachiyomi.presentation.core.components.material.NavigationRail
  import tachiyomi.presentation.core.components.material.Scaffold
  import tachiyomi.presentation.core.i18n.pluralStringResource
-@@ -128,14 +139,27 @@ object HomeScreen : Screen() {
+@@ -128,14 +132,27 @@ object HomeScreen : Screen() {
                                  enter = expandVertically(),
                                  exit = shrinkVertically(),
                              ) {
@@ -1537,20 +1911,7 @@ index 353c21e..9908472 100644
                                  }
                              }
                          }
-@@ -150,8 +174,10 @@ object HomeScreen : Screen() {
-                         AnimatedContent(
-                             targetState = tabNavigator.current,
-                             transitionSpec = {
--                                materialFadeThroughIn(initialScale = 1f, durationMillis = TabFadeDuration) togetherWith
--                                    materialFadeThroughOut(durationMillis = TabFadeDuration)
-+                                (
-+                                    fadeIn(tween(220)) +
-+                                        scaleIn(spring(dampingRatio = 0.6f, stiffness = 300f), initialScale = 0.9f)
-+                                    ) togetherWith fadeOut(tween(90))
-                             },
-                             label = "tabContent",
-                             contentKey = { it.key },
-@@ -211,7 +237,7 @@ object HomeScreen : Screen() {
+@@ -211,7 +228,7 @@ object HomeScreen : Screen() {
      }
  
      @Composable
@@ -1559,7 +1920,7 @@ index 353c21e..9908472 100644
          tab: eu.kanade.presentation.util.Tab,
          // SY -->
          alwaysShowLabel: Boolean,
-@@ -221,7 +247,7 @@ object HomeScreen : Screen() {
+@@ -221,7 +238,7 @@ object HomeScreen : Screen() {
          val navigator = LocalNavigator.currentOrThrow
          val scope = rememberCoroutineScope()
          val selected = tabNavigator.current::class == tab::class
@@ -1568,7 +1929,7 @@ index 353c21e..9908472 100644
              selected = selected,
              onClick = {
                  if (!selected) {
-@@ -231,15 +257,8 @@ object HomeScreen : Screen() {
+@@ -231,15 +248,8 @@ object HomeScreen : Screen() {
                  }
              },
              icon = { NavigationIconItem(tab) },
@@ -1586,27 +1947,28 @@ index 353c21e..9908472 100644
          )
      }
  
-@@ -278,7 +297,20 @@ object HomeScreen : Screen() {
- 
-     @Composable
-     private fun NavigationIconItem(tab: eu.kanade.presentation.util.Tab) {
-+        // The icon pops when its tab gets selected
-+        val selected = LocalTabNavigator.current.current::class == tab::class
-+        val iconScale = remember { Animatable(1f) }
-+        LaunchedEffect(selected) {
-+            if (selected) {
-+                iconScale.snapTo(0.5f)
-+                iconScale.animateTo(1f, spring(dampingRatio = 0.35f, stiffness = 400f))
-+            }
-+        }
-         BadgedBox(
-+            modifier = Modifier.graphicsLayer {
-+                scaleX = iconScale.value
-+                scaleY = iconScale.value
-+            },
-             badge = {
-                 when {
-                     tab is UpdatesTab -> {
+diff --git a/i18n-kmk/src/commonMain/moko-resources/base/strings.xml b/i18n-kmk/src/commonMain/moko-resources/base/strings.xml
+index ab4b7fa..89f743e 100644
+--- a/i18n-kmk/src/commonMain/moko-resources/base/strings.xml
++++ b/i18n-kmk/src/commonMain/moko-resources/base/strings.xml
+@@ -244,4 +244,6 @@
+     <string name="pref_discord_show_download_button_summary">Displays a button to download the app</string>
+     <string name="pref_discord_show_discord_button">Show Discord Button</string>
+     <string name="pref_discord_show_discord_button_summary">Displays a button to join the Discord server</string>
++    <string name="manga_reading_progress">%1$d of %2$d chapters read</string>
++    <string name="manga_description_title">Description</string>
+ </resources>
+diff --git a/i18n-kmk/src/commonMain/moko-resources/es/strings.xml b/i18n-kmk/src/commonMain/moko-resources/es/strings.xml
+index ba2e37e..311499e 100644
+--- a/i18n-kmk/src/commonMain/moko-resources/es/strings.xml
++++ b/i18n-kmk/src/commonMain/moko-resources/es/strings.xml
+@@ -182,4 +182,6 @@
+     <string name="pref_discord_show_download_button">Mostrar botón de descarga</string>
+     <string name="pref_discord_show_download_button_summary">Muestra un botón para descargar la aplicación</string>
+     <string name="pref_discord_show_discord_button">Mostrar botón de Discord</string>
++    <string name="manga_reading_progress">%1$d de %2$d capítulos leídos</string>
++    <string name="manga_description_title">Descripción</string>
+ </resources>
 diff --git a/presentation-core/src/main/java/tachiyomi/presentation/core/components/material/PullRefresh.kt b/presentation-core/src/main/java/tachiyomi/presentation/core/components/material/PullRefresh.kt
 index 08b10cd..5b0ccdc 100644
 --- a/presentation-core/src/main/java/tachiyomi/presentation/core/components/material/PullRefresh.kt
