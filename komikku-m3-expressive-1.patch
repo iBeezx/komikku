@@ -2217,7 +2217,7 @@ index 0000000..2730f18
 +    }
 +}
 diff --git a/app/src/main/java/eu/kanade/tachiyomi/ui/home/HomeScreen.kt b/app/src/main/java/eu/kanade/tachiyomi/ui/home/HomeScreen.kt
-index 353c21e..76a97e1 100644
+index 353c21e..ae25e09 100644
 --- a/app/src/main/java/eu/kanade/tachiyomi/ui/home/HomeScreen.kt
 +++ b/app/src/main/java/eu/kanade/tachiyomi/ui/home/HomeScreen.kt
 @@ -3,20 +3,42 @@ package eu.kanade.tachiyomi.ui.home
@@ -2294,7 +2294,7 @@ index 353c21e..76a97e1 100644
  import tachiyomi.presentation.core.components.material.NavigationRail
  import tachiyomi.presentation.core.components.material.Scaffold
  import tachiyomi.presentation.core.i18n.pluralStringResource
-@@ -66,6 +91,10 @@ import uy.kohesive.injekt.Injekt
+@@ -66,6 +91,11 @@ import uy.kohesive.injekt.Injekt
  import uy.kohesive.injekt.api.get
  
  object HomeScreen : Screen() {
@@ -2302,18 +2302,21 @@ index 353c21e..76a97e1 100644
 +    private val LabelEasing = CubicBezierEasing(0.16f, 0f, 0.12f, 1f)
 +    private val LabelFadeInEasing = CubicBezierEasing(0.12f, 0f, 0.2f, 1f)
 +    private val LabelFadeOutEasing = CubicBezierEasing(0.28f, 0f, 0.6f, 1f)
++
      @Suppress("unused")
      private fun readResolve(): Any = HomeScreen
  
-@@ -74,7 +103,6 @@ object HomeScreen : Screen() {
+@@ -73,9 +103,6 @@ object HomeScreen : Screen() {
+     private val openTabEvent = Channel<Tab>()
      private val showBottomNavEvent = Channel<Boolean>()
  
-     @Suppress("ConstPropertyName")
+-    @Suppress("ConstPropertyName")
 -    private const val TabFadeDuration = 200
- 
+-
      @Suppress("ConstPropertyName")
      private const val TabNavigatorKey = "HomeTabs"
-@@ -128,14 +156,33 @@ object HomeScreen : Screen() {
+ 
+@@ -128,14 +155,33 @@ object HomeScreen : Screen() {
                                  enter = expandVertically(),
                                  exit = shrinkVertically(),
                              ) {
@@ -2354,7 +2357,7 @@ index 353c21e..76a97e1 100644
                                  }
                              }
                          }
-@@ -147,11 +194,25 @@ object HomeScreen : Screen() {
+@@ -147,11 +193,25 @@ object HomeScreen : Screen() {
                              .padding(contentPadding)
                              .consumeWindowInsets(contentPadding),
                      ) {
@@ -2382,7 +2385,7 @@ index 353c21e..76a97e1 100644
                              },
                              label = "tabContent",
                              contentKey = { it.key },
-@@ -211,36 +272,53 @@ object HomeScreen : Screen() {
+@@ -211,36 +271,53 @@ object HomeScreen : Screen() {
      }
  
      @Composable
