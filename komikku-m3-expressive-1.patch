@@ -94,8 +94,131 @@ index 5485474..d78465d 100644
                  modifier = Modifier
                      // KMK -->
                      // .alpha(coverAlpha)
+diff --git a/app/src/main/java/eu/kanade/presentation/manga/components/MangaInfoHeader.kt b/app/src/main/java/eu/kanade/presentation/manga/components/MangaInfoHeader.kt
+index d23f1e8..fff8943 100644
+--- a/app/src/main/java/eu/kanade/presentation/manga/components/MangaInfoHeader.kt
++++ b/app/src/main/java/eu/kanade/presentation/manga/components/MangaInfoHeader.kt
+@@ -23,6 +23,7 @@ import androidx.compose.foundation.layout.size
+ import androidx.compose.foundation.layout.sizeIn
+ import androidx.compose.foundation.lazy.LazyRow
+ import androidx.compose.foundation.lazy.items
++import androidx.compose.foundation.shape.RoundedCornerShape
+ import androidx.compose.foundation.text.appendInlineContent
+ import androidx.compose.foundation.text.selection.SelectionContainer
+ import androidx.compose.material.icons.Icons
+@@ -63,6 +64,7 @@ import androidx.compose.ui.Alignment
+ import androidx.compose.ui.Modifier
+ import androidx.compose.ui.draw.alpha
+ import androidx.compose.ui.draw.blur
++import androidx.compose.ui.draw.clip
+ import androidx.compose.ui.draw.clipToBounds
+ import androidx.compose.ui.draw.drawWithContent
+ import androidx.compose.ui.graphics.Brush
+@@ -94,6 +96,9 @@ import eu.kanade.presentation.components.DropdownMenu
+ import eu.kanade.tachiyomi.R
+ import eu.kanade.tachiyomi.source.model.SManga
+ import eu.kanade.tachiyomi.util.system.copyToClipboard
++import java.time.Instant
++import java.time.temporal.ChronoUnit
++import kotlin.math.roundToInt
+ import org.intellij.markdown.MarkdownElementTypes
+ import org.intellij.markdown.MarkdownTokenTypes
+ import org.intellij.markdown.ast.findChildOfType
+@@ -101,6 +106,7 @@ import tachiyomi.domain.library.service.LibraryPreferences
+ import tachiyomi.domain.library.service.LibraryPreferences.Companion.MANGA_NON_COMPLETED
+ import tachiyomi.domain.manga.interactor.FetchInterval
+ import tachiyomi.domain.manga.model.Manga
++import tachiyomi.domain.manga.model.MangaCover as DomainMangaCover
+ import tachiyomi.i18n.MR
+ import tachiyomi.i18n.kmk.KMR
+ import tachiyomi.i18n.sy.SYMR
+@@ -114,10 +120,6 @@ import tachiyomi.presentation.core.util.collectAsState
+ import tachiyomi.presentation.core.util.secondaryItemAlpha
+ import uy.kohesive.injekt.Injekt
+ import uy.kohesive.injekt.api.get
+-import java.time.Instant
+-import java.time.temporal.ChronoUnit
+-import kotlin.math.roundToInt
+-import tachiyomi.domain.manga.model.MangaCover as DomainMangaCover
+ 
+ @Composable
+ fun MangaInfoBox(
+@@ -1020,7 +1022,17 @@ private fun RowScope.MangaActionButton(
+ ) {
+     TextButton(
+         onClick = onClick,
+-        modifier = Modifier.weight(1f),
++        modifier = Modifier
++            .weight(1f)
++            .padding(horizontal = 3.dp)
++            .clip(RoundedCornerShape(20.dp))
++            .background(
++                if (color == MaterialTheme.colorScheme.primary) {
++                    MaterialTheme.colorScheme.primaryContainer
++                } else {
++                    MaterialTheme.colorScheme.surfaceContainerHigh
++                },
++            ),
+         onLongClick = onLongClick,
+     ) {
+         Column(horizontalAlignment = Alignment.CenterHorizontally) {
+diff --git a/app/src/main/java/eu/kanade/presentation/more/settings/PreferenceScreen.kt b/app/src/main/java/eu/kanade/presentation/more/settings/PreferenceScreen.kt
+index e093873..d82d13a 100644
+--- a/app/src/main/java/eu/kanade/presentation/more/settings/PreferenceScreen.kt
++++ b/app/src/main/java/eu/kanade/presentation/more/settings/PreferenceScreen.kt
+@@ -4,8 +4,11 @@ import androidx.compose.foundation.layout.Column
+ import androidx.compose.foundation.layout.PaddingValues
+ import androidx.compose.foundation.layout.Spacer
+ import androidx.compose.foundation.layout.height
+-import androidx.compose.foundation.lazy.items
++import androidx.compose.foundation.layout.padding
+ import androidx.compose.foundation.lazy.rememberLazyListState
++import androidx.compose.foundation.shape.RoundedCornerShape
++import androidx.compose.material3.MaterialTheme
++import androidx.compose.material3.Surface
+ import androidx.compose.runtime.Composable
+ import androidx.compose.runtime.LaunchedEffect
+ import androidx.compose.ui.Modifier
+@@ -13,9 +16,9 @@ import androidx.compose.ui.unit.dp
+ import androidx.compose.ui.util.fastForEachIndexed
+ import eu.kanade.presentation.more.settings.screen.SearchableSettings
+ import eu.kanade.presentation.more.settings.widget.PreferenceGroupHeader
++import kotlin.time.Duration.Companion.seconds
+ import kotlinx.coroutines.delay
+ import tachiyomi.presentation.core.components.ScrollbarLazyColumn
+-import kotlin.time.Duration.Companion.seconds
+ 
+ /**
+  * Preference Screen composable which contains a list of [Preference] items
+@@ -57,11 +60,21 @@ fun PreferenceScreen(
+                             PreferenceGroupHeader(title = preference.title)
+                         }
+                     }
+-                    items(preference.preferenceItems) { item ->
+-                        PreferenceItem(
+-                            item = item,
+-                            highlightKey = highlightKey,
+-                        )
++                    // Grouped rows: large outer corners, small inner corners
++                    val group = preference.preferenceItems
++                    items(group.size) { index ->
++                        val top = if (index == 0) 20.dp else 4.dp
++                        val bottom = if (index == group.lastIndex) 20.dp else 4.dp
++                        Surface(
++                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 1.dp),
++                            shape = RoundedCornerShape(top, top, bottom, bottom),
++                            color = MaterialTheme.colorScheme.surfaceContainer,
++                        ) {
++                            PreferenceItem(
++                                item = group[index],
++                                highlightKey = highlightKey,
++                            )
++                        }
+                     }
+                     item {
+                         if (i < items.lastIndex) {
 diff --git a/app/src/main/java/eu/kanade/tachiyomi/ui/home/HomeScreen.kt b/app/src/main/java/eu/kanade/tachiyomi/ui/home/HomeScreen.kt
-index 353c21e..bc320f7 100644
+index 353c21e..4c03e3a 100644
 --- a/app/src/main/java/eu/kanade/tachiyomi/ui/home/HomeScreen.kt
 +++ b/app/src/main/java/eu/kanade/tachiyomi/ui/home/HomeScreen.kt
 @@ -7,16 +7,19 @@ import androidx.compose.animation.expandVertically
@@ -194,7 +317,7 @@ index 353c21e..bc320f7 100644
              selected = selected,
              onClick = {
                  if (!selected) {
-@@ -231,15 +248,20 @@ object HomeScreen : Screen() {
+@@ -231,15 +248,8 @@ object HomeScreen : Screen() {
                  }
              },
              icon = { NavigationIconItem(tab) },
@@ -205,21 +328,10 @@ index 353c21e..bc320f7 100644
 -                    maxLines = 1,
 -                    overflow = TextOverflow.Ellipsis,
 -                )
-+            // SY -->
-+            label = if (alwaysShowLabel || selected) {
-+                {
-+                    Text(
-+                        text = tab.options.title,
-+                        style = MaterialTheme.typography.labelLarge,
-+                        maxLines = 1,
-+                        overflow = TextOverflow.Ellipsis,
-+                    )
-+                }
-+            } else {
-+                null
-             },
+-            },
 -            alwaysShowLabel = /* SY --> */alwaysShowLabel, /* SY <-- */
-+            // SY <--
++            // Icons only in the floating bar
++            label = null,
          )
      }
  
