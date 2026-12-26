@@ -670,7 +670,7 @@ index eece59f..8cfb8b2 100644
              .selectedBackground(selected)
              .combinedClickable(
 diff --git a/app/src/main/java/eu/kanade/presentation/library/LibrarySettingsDialog.kt b/app/src/main/java/eu/kanade/presentation/library/LibrarySettingsDialog.kt
-index ff46086..39f7ade 100644
+index ff46086..581ed40 100644
 --- a/app/src/main/java/eu/kanade/presentation/library/LibrarySettingsDialog.kt
 +++ b/app/src/main/java/eu/kanade/presentation/library/LibrarySettingsDialog.kt
 @@ -1,6 +1,7 @@
@@ -783,19 +783,65 @@ index ff46086..39f7ade 100644
                  state = filterTracker,
                  onClick = { screenModel.toggleTracker(service.id.toInt()) },
              )
-@@ -499,8 +513,12 @@ private fun CategoriesFilter(
- 
-     Row(
-         modifier = Modifier
-+            .padding(horizontal = 12.dp, vertical = 2.dp)
-+            .clip(RoundedCornerShape(16.dp))
-+            .background(MaterialTheme.colorScheme.surfaceContainerHighest)
-             .clickable(onClick = { libraryPreferences.filterCategories.toggle() })
-             .fillMaxWidth()
-+            .heightIn(min = 64.dp)
-             .padding(horizontal = SettingsItemsPaddings.Horizontal),
-         verticalAlignment = Alignment.CenterVertically,
-         horizontalArrangement = Arrangement.spacedBy(24.dp),
+@@ -465,58 +479,3 @@ private fun ColumnScope.GroupPage(
+     }
+ }
+ // SY <--
+-
+-// KMK -->
+-@Composable
+-private fun CategoriesFilter(
+-    libraryPreferences: LibraryPreferences,
+-    categories: List<Category>,
+-) {
+-    val filterCategories by libraryPreferences.filterCategories.collectAsState()
+-
+-    val filterCategoriesInclude = libraryPreferences.filterCategoriesInclude
+-    val filterCategoriesExclude = libraryPreferences.filterCategoriesExclude
+-    val included by filterCategoriesInclude.collectAsState()
+-    val excluded by filterCategoriesExclude.collectAsState()
+-
+-    var showCategoriesDialog by rememberSaveable { mutableStateOf(false) }
+-    if (showCategoriesDialog) {
+-        TriStateListDialog(
+-            title = stringResource(MR.strings.categories),
+-            message = stringResource(KMR.strings.pref_library_filter_categories_details),
+-            items = categories,
+-            initialChecked = included.mapNotNull { id -> categories.find { it.id.toString() == id } },
+-            initialInversed = excluded.mapNotNull { id -> categories.find { it.id.toString() == id } },
+-            itemLabel = { it.visualName },
+-            onDismissRequest = { showCategoriesDialog = false },
+-            onValueChanged = { newIncluded, newExcluded ->
+-                filterCategoriesInclude.set(newIncluded.map { it.id.toString() }.toSet())
+-                filterCategoriesExclude.set(newExcluded.map { it.id.toString() }.toSet())
+-                showCategoriesDialog = false
+-            },
+-        )
+-    }
+-
+-    Row(
+-        modifier = Modifier
+-            .clickable(onClick = { libraryPreferences.filterCategories.toggle() })
+-            .fillMaxWidth()
+-            .padding(horizontal = SettingsItemsPaddings.Horizontal),
+-        verticalAlignment = Alignment.CenterVertically,
+-        horizontalArrangement = Arrangement.spacedBy(24.dp),
+-    ) {
+-        Checkbox(
+-            checked = filterCategories,
+-            onCheckedChange = null,
+-        )
+-        Text(
+-            text = stringResource(MR.strings.categories),
+-            style = MaterialTheme.typography.bodyMedium,
+-        )
+-        Spacer(Modifier.weight(1f))
+-        TextButton(onClick = { showCategoriesDialog = true }) {
+-            Text(stringResource(MR.strings.action_edit))
+-        }
+-    }
+-}
+-// KMK <--
 diff --git a/app/src/main/java/eu/kanade/presentation/library/components/CommonMangaItem.kt b/app/src/main/java/eu/kanade/presentation/library/components/CommonMangaItem.kt
 index 5485474..2b6b930 100644
 --- a/app/src/main/java/eu/kanade/presentation/library/components/CommonMangaItem.kt
@@ -974,7 +1020,7 @@ index 76e2963..a3e2665 100644
  }
  
 diff --git a/app/src/main/java/eu/kanade/presentation/library/components/LibraryContent.kt b/app/src/main/java/eu/kanade/presentation/library/components/LibraryContent.kt
-index 1616db2..60f4c7a 100644
+index 1616db2..bf5d535 100644
 --- a/app/src/main/java/eu/kanade/presentation/library/components/LibraryContent.kt
 +++ b/app/src/main/java/eu/kanade/presentation/library/components/LibraryContent.kt
 @@ -1,5 +1,7 @@
@@ -985,29 +1031,20 @@ index 1616db2..60f4c7a 100644
  import androidx.compose.foundation.layout.Column
  import androidx.compose.foundation.layout.PaddingValues
  import androidx.compose.foundation.layout.calculateEndPadding
-@@ -25,6 +27,8 @@ import tachiyomi.domain.library.model.LibraryManga
- import tachiyomi.presentation.core.components.material.PullRefresh
- import kotlin.time.Duration.Companion.seconds
- 
-+private const val NEW_CHAPTER_WINDOW = 3 * 24 * 60 * 60 * 1000L
-+
- @Composable
- fun LibraryContent(
-     categories: List<Category>,
-@@ -78,10 +82,18 @@ fun LibraryContent(
+@@ -48,6 +50,7 @@ fun LibraryContent(
+     getDisplayMode: (Int) -> PreferenceMutableState<LibraryDisplayMode>,
+     getColumnsForOrientation: (Boolean) -> PreferenceMutableState<Int>,
+     getItemsForCategory: (Category) -> List<LibraryItem>,
++    hasNewChapters: (Category) -> Boolean,
+ ) {
+     Column(
+         modifier = Modifier.padding(
+@@ -78,10 +81,10 @@ fun LibraryContent(
              LibraryTabs(
                  categories = categories,
                  pagerState = pagerState,
 -                getItemCountForCategory = getItemCountForCategory,
-+                hasNewChapters = { category ->
-+                    // Unread chapters that arrived in the last 3 days and after the last read
-+                    val since = System.currentTimeMillis() - NEW_CHAPTER_WINDOW
-+                    getItemsForCategory(category).any {
-+                        val manga = it.libraryManga
-+                        manga.totalChapters > manga.readCount &&
-+                            manga.chapterFetchedAt > maxOf(manga.lastRead, since)
-+                    }
-+                },
++                hasNewChapters = hasNewChapters,
                  onTabItemClick = {
                      scope.launch {
 -                        pagerState.animateScrollToPage(it)
@@ -3167,8 +3204,35 @@ index 353c21e..e0095fa 100644
          )
      }
  
+diff --git a/app/src/main/java/eu/kanade/tachiyomi/ui/library/LibraryScreenModel.kt b/app/src/main/java/eu/kanade/tachiyomi/ui/library/LibraryScreenModel.kt
+index 6eaf548..e95223c 100644
+--- a/app/src/main/java/eu/kanade/tachiyomi/ui/library/LibraryScreenModel.kt
++++ b/app/src/main/java/eu/kanade/tachiyomi/ui/library/LibraryScreenModel.kt
+@@ -1774,6 +1774,22 @@ class LibraryScreenModel(
+          */
+         val displayedCategories: List<Category> = groupedFavorites.keys.toList()
+ 
++        // Computed once per state, not on every redraw of the tabs
++        val categoriesWithNewChapters: Set<Long> by lazy {
++            // Unread chapters that arrived in the last 3 days and after the last read
++            val since = System.currentTimeMillis() - 3 * 24 * 60 * 60 * 1000L
++            displayedCategories
++                .filter { category ->
++                    getItemsForCategory(category).any {
++                        val manga = it.libraryManga
++                        manga.totalChapters > manga.readCount &&
++                            manga.chapterFetchedAt > maxOf(manga.lastRead, since)
++                    }
++                }
++                .map { it.id }
++                .toSet()
++        }
++
+         val coercedActiveCategoryIndex = /* KMK --> */ displayedCategories.indexOfFirst { it.id == activeCategoryId }
+             .takeIf { it != -1 } ?: activeCategoryIndex
+             // KMK <--
 diff --git a/app/src/main/java/eu/kanade/tachiyomi/ui/library/LibraryTab.kt b/app/src/main/java/eu/kanade/tachiyomi/ui/library/LibraryTab.kt
-index f1ed6b0..b65e18a 100644
+index f1ed6b0..0334c54 100644
 --- a/app/src/main/java/eu/kanade/tachiyomi/ui/library/LibraryTab.kt
 +++ b/app/src/main/java/eu/kanade/tachiyomi/ui/library/LibraryTab.kt
 @@ -7,7 +7,6 @@ import androidx.compose.animation.graphics.vector.AnimatedImageVector
@@ -3187,6 +3251,14 @@ index f1ed6b0..b65e18a 100644
  import tachiyomi.presentation.core.i18n.stringResource
  import tachiyomi.presentation.core.screens.EmptyScreen
  import tachiyomi.presentation.core.screens.EmptyScreenAction
+@@ -343,6 +343,7 @@ data object LibraryTab : Tab {
+                         getDisplayMode = { screenModel.getDisplayMode() },
+                         getColumnsForOrientation = { screenModel.getColumnsForOrientation(it) },
+                         getItemsForCategory = { state.getItemsForCategory(it) },
++                        hasNewChapters = { it.id in state.categoriesWithNewChapters },
+                     )
+                 }
+             }
 diff --git a/app/src/main/java/eu/kanade/tachiyomi/ui/manga/RelatedMangasScreen.kt b/app/src/main/java/eu/kanade/tachiyomi/ui/manga/RelatedMangasScreen.kt
 index b4b3fe6..46ab7eb 100644
 --- a/app/src/main/java/eu/kanade/tachiyomi/ui/manga/RelatedMangasScreen.kt
