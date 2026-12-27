@@ -1939,10 +1939,10 @@ index e716f2b43..6a673a09d 100644
          LaunchedEffect(Unit) {
 diff --git a/app/src/main/java/eu/kanade/tachiyomi/ui/browse/suggestions/SuggestionsScreenModel.kt b/app/src/main/java/eu/kanade/tachiyomi/ui/browse/suggestions/SuggestionsScreenModel.kt
 new file mode 100644
-index 000000000..fc291aad2
+index 000000000..eda7f88c0
 --- /dev/null
 +++ b/app/src/main/java/eu/kanade/tachiyomi/ui/browse/suggestions/SuggestionsScreenModel.kt
-@@ -0,0 +1,224 @@
+@@ -0,0 +1,267 @@
 +package eu.kanade.tachiyomi.ui.browse.suggestions
 +
 +import android.content.Context
@@ -1967,6 +1967,8 @@ index 000000000..fc291aad2
 +import kotlinx.coroutines.sync.withLock
 +import kotlinx.coroutines.withTimeoutOrNull
 +import mihon.domain.manga.model.toDomainManga
++import tachiyomi.core.common.preference.Preference
++import tachiyomi.core.common.preference.PreferenceStore
 +import tachiyomi.core.common.util.lang.launchIO
 +import tachiyomi.domain.history.interactor.GetHistory
 +import tachiyomi.domain.history.interactor.GetNextChapters
@@ -1984,6 +1986,10 @@ index 000000000..fc291aad2
 +private const val MAX_SEEDS = 3
 +private const val ROW_SIZE = 20
 +private const val HERO_SIZE = 3
++
++// How many titles of each row count as seen, about what fits on screen with a little scrolling
++private const val SEEN_PER_ROW = 6
++private const val SEEN_LIMIT = 300
 +private val SOURCE_TIMEOUT = 20.seconds
 +
 +/**
@@ -1998,12 +2004,22 @@ index 000000000..fc291aad2
 +    private val getFavorites: GetFavorites = Injekt.get(),
 +    private val getManga: GetManga = Injekt.get(),
 +    private val networkToLocalManga: NetworkToLocalManga = Injekt.get(),
++    preferenceStore: PreferenceStore = Injekt.get(),
 +) : StateScreenModel<SuggestionsScreenModel.State>(State()) {
 +
 +    private var loadJob: Job? = null
 +    private var page = 1
 +
++    // Titles, not ids: the same series must not come back from another source
++    private val hiddenTitles = preferenceStore.getStringSet("suggestions_hidden_titles", emptySet())
++
++    // Oldest first, one per line
++    private val seenTitles = preferenceStore.getString(Preference.appStateKey("suggestions_seen"), "")
++
 +    init {
++        screenModelScope.launchIO {
++            hiddenTitles.changes().collectLatest { hidden -> mutableState.update { it.copy(hidden = hidden) } }
++        }
 +        screenModelScope.launchIO {
 +            // Every listing saved to the database makes the history query emit again
 +            history().catch { emit(emptyList()) }.distinctUntilChanged().collectLatest { list ->
@@ -2019,6 +2035,12 @@ index 000000000..fc291aad2
 +        page = page % 3 + 1
 +        load()
 +    }
++
++    fun hide(manga: Manga) = hiddenTitles.set(hiddenTitles.get() + manga.suggestionKey())
++
++    fun unhide(manga: Manga) = hiddenTitles.set(hiddenTitles.get() - manga.suggestionKey())
++
++    fun restoreHidden() = hiddenTitles.delete()
 +
 +    private fun load() {
 +        loadJob?.cancel()
@@ -2047,38 +2069,36 @@ index 000000000..fc291aad2
 +                val popularList = popular.await().clean()
 +                val latestList = latest.await().clean()
 +
-+                // Stable sort: ties keep the sources' own ranking. Many sources send no genres in listings.
-+                val ranked = (popularList + latestList).clean().sortedByDescending { m ->
-+                    m.genre.orEmpty().sumOf { taste[it.lowercase()] ?: 0 }
-+                }
-+                val hero = ranked.filter { !it.thumbnailUrl.isNullOrBlank() }.take(HERO_SIZE)
++                // Never shown first, then the ones shown longest ago. Within each, the best genre match.
++                // Many sources send no genres in listings, ties keep their own ranking.
++                val seen = seenTitles.get().lines().filter { it.isNotEmpty() }
++                val seenAt = seen.withIndex().associate { (index, key) -> key to index }
++                val freshFirst = compareBy<Manga> { seenAt[it.suggestionKey()] ?: -1 }
 +
-+                // One place per title on the screen: two covers of a manga can't share the transition
-+                val latestRow = latestList.filterNot { m -> m in hero }.take(ROW_SIZE)
-+                val latestIds = latestRow.map { it.id }.toSet()
-+                val popularRow = popularList.filterNot { m -> m in hero || m.id in latestIds }.take(ROW_SIZE)
++                val ranked = (popularList + latestList).clean().sortedWith(
++                    freshFirst.thenByDescending { m -> m.genre.orEmpty().sumOf { taste[it.lowercase()] ?: 0 } },
++                )
 +
 +                mutableState.update {
 +                    it.copy(
 +                        // The listings are on screen, the related rows arrive without a spinner
 +                        isLoading = false,
-+                        hero = hero,
-+                        forYou = ranked.take(60),
-+                        popular = popularRow,
-+                        latest = latestRow,
-+                        shelves = emptyList(),
++                        allForYou = ranked,
++                        allPopular = popularList.sortedWith(freshFirst),
++                        allLatest = latestList.sortedWith(freshFirst),
++                        allShelves = emptyList(),
 +                    )
 +                }
++                val shown = state.value.run {
++                    hero + latest.take(SEEN_PER_ROW) + popular.take(SEEN_PER_ROW)
++                }.map { it.suggestionKey() }.toSet()
++                seenTitles.set((seen.filterNot { it in shown } + shown).takeLast(SEEN_LIMIT).joinToString("\n"))
 +
 +                // Slower than the listings, so these rows fill in afterwards
-+                val results = read.distinctBy { it.title }.take(MAX_SEEDS)
-+                    .map { seed -> async { seed.title to related(seed).clean() } }
++                val shelves = read.distinctBy { it.title }.take(MAX_SEEDS)
++                    .map { seed -> async { Shelf(seed.title, related(seed).clean().sortedWith(freshFirst)) } }
 +                    .awaitAll()
-+                val shown = (hero + latestRow + popularRow).map { it.id }.toMutableSet()
-+                val shelves = results
-+                    .map { (title, mangas) -> Shelf(title, mangas.filter { shown.add(it.id) }.take(ROW_SIZE)) }
-+                    .filter { it.mangas.isNotEmpty() }
-+                mutableState.update { it.copy(shelves = shelves) }
++                mutableState.update { it.copy(allShelves = shelves) }
 +            }
 +        }
 +    }
@@ -2154,33 +2174,59 @@ index 000000000..fc291aad2
 +    @Immutable
 +    data class Shelf(val seedTitle: String, val mangas: List<Manga>)
 +
++    /** The lists as loaded. What is shown is derived from them, so hiding and undoing apply at once. */
 +    @Immutable
 +    data class State(
 +        val isLoading: Boolean = true,
-+        val hero: List<Manga> = emptyList(),
-+        val forYou: List<Manga> = emptyList(),
 +        val continueReading: List<HistoryWithRelations> = emptyList(),
-+        val shelves: List<Shelf> = emptyList(),
-+        val popular: List<Manga> = emptyList(),
-+        val latest: List<Manga> = emptyList(),
++        val hidden: Set<String> = emptySet(),
++        val allForYou: List<Manga> = emptyList(),
++        val allShelves: List<Shelf> = emptyList(),
++        val allPopular: List<Manga> = emptyList(),
++        val allLatest: List<Manga> = emptyList(),
 +    ) {
-+        val isEmpty = forYou.isEmpty() && continueReading.isEmpty() && shelves.isEmpty()
++        private fun List<Manga>.visible() = filterNot { it.suggestionKey() in hidden }
++
++        private val ranked by lazy { allForYou.visible() }
++        val forYou by lazy { ranked.take(60) }
++        val hero by lazy { ranked.filter { !it.thumbnailUrl.isNullOrBlank() }.take(HERO_SIZE) }
++
++        // One place per title on the screen: two covers of a manga can't share the transition
++        val latest by lazy { allLatest.visible().filterNot { it in hero }.take(ROW_SIZE) }
++        val popular by lazy {
++            val latestIds = latest.map { it.id }.toSet()
++            allPopular.visible().filterNot { it in hero || it.id in latestIds }.take(ROW_SIZE)
++        }
++        val shelves by lazy {
++            val shown = (hero + latest + popular).map { it.id }.toMutableSet()
++            allShelves
++                .map { shelf -> Shelf(shelf.seedTitle, shelf.mangas.visible().filter { shown.add(it.id) }.take(ROW_SIZE)) }
++                .filter { it.mangas.isNotEmpty() }
++        }
++
++        val isEmpty get() = forYou.isEmpty() && continueReading.isEmpty() && shelves.isEmpty()
 +    }
 +}
++
++private fun Manga.suggestionKey(): String =
++    title.lowercase().filter { it.isLetterOrDigit() }.ifEmpty { title }
 diff --git a/app/src/main/java/eu/kanade/tachiyomi/ui/browse/suggestions/SuggestionsTab.kt b/app/src/main/java/eu/kanade/tachiyomi/ui/browse/suggestions/SuggestionsTab.kt
 new file mode 100644
-index 000000000..9e4be007a
+index 000000000..615d9ac35
 --- /dev/null
 +++ b/app/src/main/java/eu/kanade/tachiyomi/ui/browse/suggestions/SuggestionsTab.kt
-@@ -0,0 +1,53 @@
+@@ -0,0 +1,75 @@
 +package eu.kanade.tachiyomi.ui.browse.suggestions
 +
 +import androidx.compose.material.icons.Icons
 +import androidx.compose.material.icons.outlined.Refresh
 +import androidx.compose.material.icons.outlined.TravelExplore
++import androidx.compose.material3.SnackbarDuration
++import androidx.compose.material3.SnackbarResult
 +import androidx.compose.runtime.Composable
 +import androidx.compose.runtime.collectAsState
 +import androidx.compose.runtime.getValue
++import androidx.compose.runtime.rememberCoroutineScope
 +import androidx.compose.ui.platform.LocalContext
 +import cafe.adriel.voyager.core.screen.Screen
 +import cafe.adriel.voyager.navigator.LocalNavigator
@@ -2190,7 +2236,8 @@ index 000000000..9e4be007a
 +import eu.kanade.tachiyomi.ui.browse.source.globalsearch.GlobalSearchScreen
 +import eu.kanade.tachiyomi.ui.manga.MangaScreen
 +import ibeezx.komikku.ui.suggestions.SuggestionsContent
-+import kotlinx.collections.immutable.persistentListOf
++import kotlinx.collections.immutable.toImmutableList
++import kotlinx.coroutines.launch
 +import tachiyomi.i18n.MR
 +import tachiyomi.i18n.kmk.KMR
 +import tachiyomi.presentation.core.i18n.stringResource
@@ -2200,10 +2247,13 @@ index 000000000..9e4be007a
 +    val navigator = LocalNavigator.currentOrThrow
 +    val context = LocalContext.current
 +    val state by screenModel.state.collectAsState()
++    val scope = rememberCoroutineScope()
++    val hiddenMessage = stringResource(KMR.strings.suggestions_hidden)
++    val undoLabel = stringResource(KMR.strings.suggestions_undo)
 +
 +    return TabContent(
 +        titleRes = KMR.strings.suggestions_tab,
-+        actions = persistentListOf(
++        actions = listOfNotNull<AppBar.AppBarAction>(
 +            AppBar.Action(
 +                title = stringResource(MR.strings.action_global_search),
 +                icon = Icons.Outlined.TravelExplore,
@@ -2214,14 +2264,29 @@ index 000000000..9e4be007a
 +                icon = Icons.Outlined.Refresh,
 +                onClick = screenModel::refresh,
 +            ),
-+        ),
-+        content = { contentPadding, _ ->
++            AppBar.OverflowAction(
++                title = stringResource(KMR.strings.suggestions_restore, state.hidden.size),
++                onClick = screenModel::restoreHidden,
++            ).takeIf { state.hidden.isNotEmpty() },
++        ).toImmutableList(),
++        content = { contentPadding, snackbarHostState ->
 +            SuggestionsContent(
 +                state = state,
 +                contentPadding = contentPadding,
 +                onRefresh = screenModel::refresh,
 +                onClickManga = { navigator.push(MangaScreen(it.id, true)) },
 +                onResume = { screenModel.resume(context, it) },
++                onHide = { manga ->
++                    screenModel.hide(manga)
++                    scope.launch {
++                        val result = snackbarHostState.showSnackbar(
++                            message = hiddenMessage,
++                            actionLabel = undoLabel,
++                            duration = SnackbarDuration.Long,
++                        )
++                        if (result == SnackbarResult.ActionPerformed) screenModel.unhide(manga)
++                    }
++                },
 +            )
 +        },
 +    )
@@ -2311,14 +2376,16 @@ index 61bb60359..93cc18044 100644
 +    if (this is SpringSpec<Rect>) spring(dampingRatio, stiffness, threshold) else this
 diff --git a/app/src/main/java/ibeezx/komikku/ui/suggestions/SuggestionsContent.kt b/app/src/main/java/ibeezx/komikku/ui/suggestions/SuggestionsContent.kt
 new file mode 100644
-index 000000000..0e7965d45
+index 000000000..74a24ec97
 --- /dev/null
 +++ b/app/src/main/java/ibeezx/komikku/ui/suggestions/SuggestionsContent.kt
-@@ -0,0 +1,355 @@
+@@ -0,0 +1,380 @@
 +package ibeezx.komikku.ui.suggestions
 +
 +import androidx.activity.compose.BackHandler
++import androidx.compose.foundation.LocalIndication
 +import androidx.compose.foundation.background
++import androidx.compose.foundation.combinedClickable
 +import androidx.compose.foundation.interaction.MutableInteractionSource
 +import androidx.compose.foundation.layout.Arrangement
 +import androidx.compose.foundation.layout.Box
@@ -2344,6 +2411,8 @@ index 000000000..0e7965d45
 +import androidx.compose.foundation.lazy.rememberLazyListState
 +import androidx.compose.material.icons.Icons
 +import androidx.compose.material.icons.automirrored.outlined.ArrowBack
++import androidx.compose.material3.DropdownMenu
++import androidx.compose.material3.DropdownMenuItem
 +import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 +import androidx.compose.material3.Icon
 +import androidx.compose.material3.IconButton
@@ -2393,6 +2462,7 @@ index 000000000..0e7965d45
 +    onRefresh: () -> Unit,
 +    onClickManga: (Manga) -> Unit,
 +    onResume: (HistoryWithRelations) -> Unit,
++    onHide: (Manga) -> Unit,
 +) {
 +    var showAll by rememberSaveable { mutableStateOf(false) }
 +    // Hoisted so that both lists keep their position when switching or coming back from a manga
@@ -2433,7 +2503,7 @@ index 000000000..0e7965d45
 +                }
 +            }
 +            items(state.forYou, key = { it.id }, contentType = { "poster" }) { manga ->
-+                Poster(manga, { onClickManga(manga) }, Modifier.fillMaxWidth())
++                Poster(manga, { onClickManga(manga) }, { onHide(manga) }, Modifier.fillMaxWidth())
 +            }
 +        }
 +        return
@@ -2463,7 +2533,7 @@ index 000000000..0e7965d45
 +                                Text(stringResource(KMR.strings.suggestions_view_all))
 +                            }
 +                        }
-+                        Hero(state.hero, onClickManga)
++                        Hero(state.hero, onClickManga, onHide)
 +                    }
 +                }
 +            }
@@ -2481,16 +2551,16 @@ index 000000000..0e7965d45
 +                }
 +            }
 +            items(state.shelves, key = { "shelf-${it.seedTitle}" }, contentType = { "shelf" }) { shelf ->
-+                Shelf(stringResource(KMR.strings.suggestions_because, shelf.seedTitle), shelf.mangas, onClickManga)
++                Shelf(stringResource(KMR.strings.suggestions_because, shelf.seedTitle), shelf.mangas, onClickManga, onHide)
 +            }
 +            if (state.latest.isNotEmpty()) {
 +                item(key = "latest", contentType = "shelf") {
-+                    Shelf(stringResource(KMR.strings.suggestions_latest), state.latest, onClickManga)
++                    Shelf(stringResource(KMR.strings.suggestions_latest), state.latest, onClickManga, onHide)
 +                }
 +            }
 +            if (state.popular.isNotEmpty()) {
 +                item(key = "popular", contentType = "shelf") {
-+                    Shelf(stringResource(KMR.strings.suggestions_popular), state.popular, onClickManga)
++                    Shelf(stringResource(KMR.strings.suggestions_popular), state.popular, onClickManga, onHide)
 +                }
 +            }
 +        }
@@ -2499,7 +2569,7 @@ index 000000000..0e7965d45
 +
 +/** One large featured cover with two smaller ones beside it. */
 +@Composable
-+private fun Hero(mangas: List<Manga>, onClick: (Manga) -> Unit) {
++private fun Hero(mangas: List<Manga>, onClick: (Manga) -> Unit, onHide: (Manga) -> Unit) {
 +    val featured = mangas.first()
 +    Row(
 +        modifier = Modifier.padding(horizontal = 16.dp).height(340.dp),
@@ -2508,6 +2578,7 @@ index 000000000..0e7965d45
 +        ArtCard(
 +            manga = featured,
 +            onClick = { onClick(featured) },
++            onHide = { onHide(featured) },
 +            shape = ForkShapes.card,
 +            modifier = Modifier.weight(1.5f).fillMaxHeight(),
 +        ) {
@@ -2539,6 +2610,7 @@ index 000000000..0e7965d45
 +                    ArtCard(
 +                        manga = manga,
 +                        onClick = { onClick(manga) },
++                        onHide = { onHide(manga) },
 +                        shape = ForkShapes.card,
 +                        modifier = Modifier.weight(1f).fillMaxWidth(),
 +                    )
@@ -2554,19 +2626,26 @@ index 000000000..0e7965d45
 +private fun ArtCard(
 +    manga: Manga,
 +    onClick: () -> Unit,
++    onHide: () -> Unit,
 +    shape: Shape,
 +    modifier: Modifier = Modifier,
 +    overlay: @Composable BoxScope.() -> Unit = {},
 +) {
 +    val interaction = remember { MutableInteractionSource() }
++    var showMenu by remember { mutableStateOf(false) }
 +    Surface(
-+        onClick = onClick,
 +        shape = shape,
 +        color = MaterialTheme.colorScheme.surfaceContainerHigh,
-+        interactionSource = interaction,
 +        modifier = modifier.pressScale(interaction, MaterialTheme.motionScheme.fastSpatialSpec()),
 +    ) {
-+        Box {
++        Box(
++            Modifier.fillMaxSize().combinedClickable(
++                interactionSource = interaction,
++                indication = LocalIndication.current,
++                onClick = onClick,
++                onLongClick = { showMenu = true },
++            ),
++        ) {
 +            AsyncImage(
 +                model = manga.asMangaCover(),
 +                contentDescription = manga.title,
@@ -2574,6 +2653,15 @@ index 000000000..0e7965d45
 +                modifier = Modifier.matchParentSize().sharedCover(manga.id),
 +            )
 +            overlay()
++            DropdownMenu(expanded = showMenu, onDismissRequest = { showMenu = false }) {
++                DropdownMenuItem(
++                    text = { Text(stringResource(KMR.strings.suggestions_hide)) },
++                    onClick = {
++                        showMenu = false
++                        onHide()
++                    },
++                )
++            }
 +        }
 +    }
 +}
@@ -2644,22 +2732,24 @@ index 000000000..0e7965d45
 +}
 +
 +@Composable
-+private fun Shelf(title: String, mangas: List<Manga>, onClick: (Manga) -> Unit) {
++private fun Shelf(title: String, mangas: List<Manga>, onClick: (Manga) -> Unit, onHide: (Manga) -> Unit) {
 +    Column {
 +        SectionTitle(title)
 +        LazyRow(
 +            contentPadding = PaddingValues(horizontal = 16.dp),
 +            horizontalArrangement = Arrangement.spacedBy(12.dp),
 +        ) {
-+            items(mangas, key = { it.id }) { Poster(it, { onClick(it) }, Modifier.width(120.dp)) }
++            items(mangas, key = { it.id }) {
++                Poster(it, { onClick(it) }, { onHide(it) }, Modifier.width(120.dp))
++            }
 +        }
 +    }
 +}
 +
 +@Composable
-+private fun Poster(manga: Manga, onClick: () -> Unit, modifier: Modifier = Modifier) {
++private fun Poster(manga: Manga, onClick: () -> Unit, onHide: () -> Unit, modifier: Modifier = Modifier) {
 +    Column(modifier) {
-+        ArtCard(manga, onClick, ForkShapes.card, Modifier.fillMaxWidth().aspectRatio(2f / 3f))
++        ArtCard(manga, onClick, onHide, ForkShapes.card, Modifier.fillMaxWidth().aspectRatio(2f / 3f))
 +        Text(
 +            text = manga.title,
 +            style = MaterialTheme.typography.labelLarge,
@@ -5518,7 +5608,7 @@ zeXjS9#=lP2&VF89y~sjOufjlGEm>7kJWNMkCWQLRPF+@3*-TTDvC`6JY>o5@06L65
 l*_y7r0;8!Q``-eP{|8<NXhi=s%K`uZ002ovPDHLkV1k?Z%fJ8t
 
 diff --git a/i18n-kmk/src/commonMain/moko-resources/base/strings.xml b/i18n-kmk/src/commonMain/moko-resources/base/strings.xml
-index 89f743e91..1494a32d4 100644
+index 89f743e91..452619e97 100644
 --- a/i18n-kmk/src/commonMain/moko-resources/base/strings.xml
 +++ b/i18n-kmk/src/commonMain/moko-resources/base/strings.xml
 @@ -229,7 +229,7 @@
@@ -5530,7 +5620,7 @@ index 89f743e91..1494a32d4 100644
      <!-- Discord RPC Customization -->
      <string name="pref_category_discord_customization">Discord Customization</string>
      <string name="pref_discord_custom_message">Custom Message</string>
-@@ -246,4 +246,14 @@
+@@ -246,4 +246,18 @@
      <string name="pref_discord_show_discord_button_summary">Displays a button to join the Discord server</string>
      <string name="manga_reading_progress">%1$d of %2$d chapters read</string>
      <string name="manga_description_title">Description</string>
@@ -5544,12 +5634,16 @@ index 89f743e91..1494a32d4 100644
 +    <string name="suggestions_empty">No suggestions yet. Install a source or check your connection, then pull to refresh.</string>
 +    <string name="suggestions_chapter">Chapter %1$s</string>
 +    <string name="suggestions_view_all">See all</string>
++    <string name="suggestions_hide">Stop recommending</string>
++    <string name="suggestions_hidden">Removed from recommendations</string>
++    <string name="suggestions_undo">Undo</string>
++    <string name="suggestions_restore">Restore hidden (%1$d)</string>
  </resources>
 diff --git a/i18n-kmk/src/commonMain/moko-resources/es/strings.xml b/i18n-kmk/src/commonMain/moko-resources/es/strings.xml
-index 311499ee5..a1347ff13 100644
+index 311499ee5..4fa607f6e 100644
 --- a/i18n-kmk/src/commonMain/moko-resources/es/strings.xml
 +++ b/i18n-kmk/src/commonMain/moko-resources/es/strings.xml
-@@ -184,4 +184,14 @@
+@@ -184,4 +184,18 @@
      <string name="pref_discord_show_discord_button">Mostrar botón de Discord</string>
      <string name="manga_reading_progress">%1$d de %2$d capítulos leídos</string>
      <string name="manga_description_title">Descripción</string>
@@ -5563,6 +5657,10 @@ index 311499ee5..a1347ff13 100644
 +    <string name="suggestions_empty">Todavía no hay sugerencias. Instala una fuente o revisa tu conexión y desliza para actualizar.</string>
 +    <string name="suggestions_chapter">Capítulo %1$s</string>
 +    <string name="suggestions_view_all">Ver todo</string>
++    <string name="suggestions_hide">No recomendar más</string>
++    <string name="suggestions_hidden">Ya no se va a recomendar</string>
++    <string name="suggestions_undo">Deshacer</string>
++    <string name="suggestions_restore">Restaurar ocultas (%1$d)</string>
  </resources>
 diff --git a/i18n/src/commonMain/moko-resources/base/strings.xml b/i18n/src/commonMain/moko-resources/base/strings.xml
 index b969f7bcb..39f1fb4b0 100644
