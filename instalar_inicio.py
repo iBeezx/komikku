@@ -547,6 +547,27 @@ STRINGS = {  # clave: (inglés, español)
     "empty": ("No suggestions yet. Pin a source and tap to retry", "Sin sugerencias. Fijá una fuente y tocá para reintentar"),
 }
 
+def history_call():
+    """Arma la llamada al historial según la firma real de GetHistory, sin filtrar nada"""
+    for path in pathlib.Path("domain/src").rglob("GetHistory.kt"):
+        sig = re.search(r"fun subscribe\(\s*(query\s*:[^)]*)\)", path.read_text(encoding="utf-8"))
+        if not sig:
+            continue
+        print("Firma de GetHistory.subscribe:", " ".join(sig[1].split()))
+        args = ['""']
+        for name, kind in re.findall(r"(\w+)\s*:\s*([\w.]+\??)", sig[1])[1:]:
+            if kind.endswith("?"):
+                value = "null"
+            elif kind == "Boolean":
+                value = "false"
+            elif kind.endswith("TriState"):
+                value = "tachiyomi.core.common.preference.TriState.DISABLED"
+            else:
+                sys.exit(f"Tipo no contemplado ({name}: {kind}). Pasame esta línea.")
+            args.append(f"{name} = {value}")
+        return "getHistory.subscribe(" + ", ".join(args) + ")"
+    sys.exit("No encontré GetHistory.subscribe. No modifiqué nada.")
+
 def main():
     if not HOME.exists():
         sys.exit("Ejecutá este script en la raíz del repo.")
@@ -568,6 +589,8 @@ def main():
         print("Aviso: cambiá a mano la pestaña inicial a DiscoverTab en HomeScreen.kt.")
     home = home[:package.start()] + "import ibeezx.komikku.ui.discover.DiscoverTab\n" + home[package.start():]
 
+    assert 'getHistory.subscribe("")' in MODEL
+    model = MODEL.replace('getHistory.subscribe("")', history_call())
     xml = []
     for i, lang in enumerate(("base", "es")):
         path = pathlib.Path(f"i18n-kmk/src/commonMain/moko-resources/{lang}/strings.xml")
@@ -576,7 +599,7 @@ def main():
         xml.append((path, text.replace("</resources>", lines + "</resources>")))
 
     DIR.mkdir(parents=True, exist_ok=True)
-    for name, code in (("DiscoverScreenModel", MODEL), ("DiscoverComponents", UI), ("DiscoverTab", TAB)):
+    for name, code in (("DiscoverScreenModel", model), ("DiscoverComponents", UI), ("DiscoverTab", TAB)):
         (DIR / f"{name}.kt").write_text(code, encoding="utf-8")
     HOME.write_text(home, encoding="utf-8")
     for path, text in xml:
