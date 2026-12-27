@@ -1939,10 +1939,10 @@ index e716f2b43..6a673a09d 100644
          LaunchedEffect(Unit) {
 diff --git a/app/src/main/java/eu/kanade/tachiyomi/ui/browse/suggestions/SuggestionsScreenModel.kt b/app/src/main/java/eu/kanade/tachiyomi/ui/browse/suggestions/SuggestionsScreenModel.kt
 new file mode 100644
-index 000000000..eda7f88c0
+index 000000000..a493a1f79
 --- /dev/null
 +++ b/app/src/main/java/eu/kanade/tachiyomi/ui/browse/suggestions/SuggestionsScreenModel.kt
-@@ -0,0 +1,267 @@
+@@ -0,0 +1,270 @@
 +package eu.kanade.tachiyomi.ui.browse.suggestions
 +
 +import android.content.Context
@@ -2089,9 +2089,12 @@ index 000000000..eda7f88c0
 +                        allShelves = emptyList(),
 +                    )
 +                }
-+                val shown = state.value.run {
-+                    hero + latest.take(SEEN_PER_ROW) + popular.take(SEEN_PER_ROW)
-+                }.map { it.suggestionKey() }.toSet()
++                // Named explicitly: `latest` and `popular` are also the pending requests above
++                val current = state.value
++                val onScreen = current.hero +
++                    current.latest.take(SEEN_PER_ROW) +
++                    current.popular.take(SEEN_PER_ROW)
++                val shown = onScreen.map { it.suggestionKey() }.toSet()
 +                seenTitles.set((seen.filterNot { it in shown } + shown).takeLast(SEEN_LIMIT).joinToString("\n"))
 +
 +                // Slower than the listings, so these rows fill in afterwards
