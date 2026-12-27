@@ -30,7 +30,7 @@ index 4b1cd34..a392ee7 100644
  
  @Composable
 diff --git a/app/src/main/java/eu/kanade/presentation/browse/GlobalSearchScreen.kt b/app/src/main/java/eu/kanade/presentation/browse/GlobalSearchScreen.kt
-index 1b33859..165cd69 100644
+index 1b33859..be05e6a 100644
 --- a/app/src/main/java/eu/kanade/presentation/browse/GlobalSearchScreen.kt
 +++ b/app/src/main/java/eu/kanade/presentation/browse/GlobalSearchScreen.kt
 @@ -13,6 +13,7 @@ import eu.kanade.presentation.browse.components.GlobalSearchErrorResultItem
@@ -41,16 +41,6 @@ index 1b33859..165cd69 100644
  import eu.kanade.presentation.components.BulkSelectionToolbar
  import eu.kanade.tachiyomi.source.Source
  import eu.kanade.tachiyomi.ui.browse.BulkFavoriteScreenModel
-@@ -22,8 +23,8 @@ import eu.kanade.tachiyomi.ui.browse.source.globalsearch.SourceFilter
- import eu.kanade.tachiyomi.util.system.LocaleHelper
- import kotlinx.collections.immutable.ImmutableMap
- import tachiyomi.domain.manga.model.Manga
--import tachiyomi.presentation.core.components.material.Scaffold
- import tachiyomi.domain.source.model.Source as DomainSource
-+import tachiyomi.presentation.core.components.material.Scaffold
- 
- @Composable
- fun GlobalSearchScreen(
 @@ -150,6 +151,8 @@ internal fun GlobalSearchContent(
                      subtitle = LocaleHelper.getLocalizedDisplayName(source.lang),
                      onClick = { onClickSource(source) },
@@ -61,53 +51,41 @@ index 1b33859..165cd69 100644
                      when (result) {
                          SearchItemResult.Loading -> {
 diff --git a/app/src/main/java/eu/kanade/presentation/browse/components/BaseBrowseItem.kt b/app/src/main/java/eu/kanade/presentation/browse/components/BaseBrowseItem.kt
-index 5748bab..d5ecb38 100644
+index 5748bab..6bda630 100644
 --- a/app/src/main/java/eu/kanade/presentation/browse/components/BaseBrowseItem.kt
 +++ b/app/src/main/java/eu/kanade/presentation/browse/components/BaseBrowseItem.kt
-@@ -1,13 +1,17 @@
- package eu.kanade.presentation.browse.components
- 
-+import androidx.compose.foundation.background
- import androidx.compose.foundation.combinedClickable
- import androidx.compose.foundation.layout.Row
- import androidx.compose.foundation.layout.RowScope
- import androidx.compose.foundation.layout.padding
-+import androidx.compose.foundation.shape.RoundedCornerShape
- import androidx.compose.material3.MaterialTheme
+@@ -8,6 +8,7 @@ import androidx.compose.material3.MaterialTheme
  import androidx.compose.runtime.Composable
  import androidx.compose.ui.Alignment
  import androidx.compose.ui.Modifier
-+import androidx.compose.ui.draw.clip
-+import androidx.compose.ui.unit.dp
++import tachiyomi.presentation.core.components.expressiveCard
  import tachiyomi.presentation.core.components.material.padding
  
  @Composable
-@@ -21,6 +25,9 @@ fun BaseBrowseItem(
+@@ -21,6 +22,7 @@ fun BaseBrowseItem(
  ) {
      Row(
          modifier = modifier
-+            .padding(horizontal = 12.dp, vertical = 2.dp)
-+            .clip(RoundedCornerShape(16.dp))
-+            .background(MaterialTheme.colorScheme.surfaceContainer)
++            .expressiveCard()
              .combinedClickable(
                  onClick = onClickItem,
                  onLongClick = onLongClickItem,
 diff --git a/app/src/main/java/eu/kanade/presentation/browse/components/GlobalSearchResultItems.kt b/app/src/main/java/eu/kanade/presentation/browse/components/GlobalSearchResultItems.kt
-index 610108d..4a6889b 100644
+index 610108d..67a7b28 100644
 --- a/app/src/main/java/eu/kanade/presentation/browse/components/GlobalSearchResultItems.kt
 +++ b/app/src/main/java/eu/kanade/presentation/browse/components/GlobalSearchResultItems.kt
-@@ -11,18 +11,22 @@ import androidx.compose.foundation.layout.fillMaxWidth
+@@ -11,18 +11,20 @@ import androidx.compose.foundation.layout.fillMaxWidth
  import androidx.compose.foundation.layout.height
  import androidx.compose.foundation.layout.padding
  import androidx.compose.foundation.layout.size
 +import androidx.compose.foundation.shape.CircleShape
  import androidx.compose.material.icons.Icons
- import androidx.compose.material.icons.automirrored.outlined.ArrowForward
+-import androidx.compose.material.icons.automirrored.outlined.ArrowForward
  import androidx.compose.material.icons.outlined.Error
  import androidx.compose.material3.CircularProgressIndicator
 +import androidx.compose.material3.FilledTonalButton
  import androidx.compose.material3.Icon
- import androidx.compose.material3.IconButton
+-import androidx.compose.material3.IconButton
  import androidx.compose.material3.MaterialTheme
 +import androidx.compose.material3.Surface
  import androidx.compose.material3.Text
@@ -119,7 +97,7 @@ index 610108d..4a6889b 100644
  import androidx.compose.ui.unit.dp
  import tachiyomi.i18n.MR
  import tachiyomi.presentation.core.components.material.padding
-@@ -39,6 +43,8 @@ fun GlobalSearchResultItem(
+@@ -39,6 +41,8 @@ fun GlobalSearchResultItem(
      // SY -->
      onLongClick: (() -> Unit)? = null,
      // SY <--
@@ -128,7 +106,7 @@ index 610108d..4a6889b 100644
      content: @Composable () -> Unit,
  ) {
      Column(modifier = modifier) {
-@@ -61,17 +67,42 @@ fun GlobalSearchResultItem(
+@@ -61,17 +65,42 @@ fun GlobalSearchResultItem(
              horizontalArrangement = Arrangement.SpaceBetween,
              verticalAlignment = Alignment.CenterVertically,
          ) {
@@ -179,10 +157,10 @@ index 610108d..4a6889b 100644
          }
          content()
 diff --git a/app/src/main/java/eu/kanade/presentation/browse/components/GlobalSearchToolbar.kt b/app/src/main/java/eu/kanade/presentation/browse/components/GlobalSearchToolbar.kt
-index a37fedd..ce5d671 100644
+index a37fedd..e0297f8 100644
 --- a/app/src/main/java/eu/kanade/presentation/browse/components/GlobalSearchToolbar.kt
 +++ b/app/src/main/java/eu/kanade/presentation/browse/components/GlobalSearchToolbar.kt
-@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
+@@ -10,13 +10,13 @@ import androidx.compose.foundation.layout.fillMaxWidth
  import androidx.compose.foundation.layout.padding
  import androidx.compose.foundation.layout.size
  import androidx.compose.foundation.rememberScrollState
@@ -190,7 +168,14 @@ index a37fedd..ce5d671 100644
  import androidx.compose.material.icons.Icons
  import androidx.compose.material.icons.outlined.DoneAll
  import androidx.compose.material.icons.outlined.FilterList
-@@ -95,6 +96,7 @@ fun GlobalSearchToolbar(
+ import androidx.compose.material.icons.outlined.PushPin
+ import androidx.compose.material3.FilterChip
+ import androidx.compose.material3.FilterChipDefaults
+-import androidx.compose.material3.HorizontalDivider
+ import androidx.compose.material3.Icon
+ import androidx.compose.material3.LinearProgressIndicator
+ import androidx.compose.material3.MaterialTheme
+@@ -95,6 +95,7 @@ fun GlobalSearchToolbar(
                  if (hasPinnedSources) {
                      // KMK <--
                      FilterChip(
@@ -198,7 +183,7 @@ index a37fedd..ce5d671 100644
                          selected = sourceFilter == SourceFilter.PinnedOnly,
                          onClick = { onChangeSearchFilter(SourceFilter.PinnedOnly) },
                          leadingIcon = {
-@@ -111,6 +113,7 @@ fun GlobalSearchToolbar(
+@@ -111,6 +112,7 @@ fun GlobalSearchToolbar(
                      )
                  }
                  FilterChip(
@@ -206,7 +191,7 @@ index a37fedd..ce5d671 100644
                      selected = sourceFilter == SourceFilter.All,
                      onClick = { onChangeSearchFilter(SourceFilter.All) },
                      leadingIcon = {
-@@ -130,6 +133,7 @@ fun GlobalSearchToolbar(
+@@ -130,6 +132,7 @@ fun GlobalSearchToolbar(
              }
  
              FilterChip(
@@ -214,10 +199,11 @@ index a37fedd..ce5d671 100644
                  selected = onlyShowHasResults,
                  onClick = { onToggleResults() },
                  leadingIcon = {
-@@ -146,6 +150,5 @@ fun GlobalSearchToolbar(
+@@ -145,7 +148,5 @@ fun GlobalSearchToolbar(
+                 },
              )
          }
- 
+-
 -        HorizontalDivider()
      }
  }
@@ -336,15 +322,14 @@ index b3b17ae..db6ab49 100644
              )
 diff --git a/app/src/main/java/eu/kanade/presentation/components/PillTabRow.kt b/app/src/main/java/eu/kanade/presentation/components/PillTabRow.kt
 new file mode 100644
-index 0000000..d9c7277
+index 0000000..761d1d4
 --- /dev/null
 +++ b/app/src/main/java/eu/kanade/presentation/components/PillTabRow.kt
-@@ -0,0 +1,107 @@
+@@ -0,0 +1,105 @@
 +package eu.kanade.presentation.components
 +
 +import androidx.compose.animation.animateColorAsState
 +import androidx.compose.foundation.background
-+import androidx.compose.foundation.layout.Arrangement
 +import androidx.compose.foundation.layout.Box
 +import androidx.compose.foundation.layout.Column
 +import androidx.compose.foundation.layout.IntrinsicSize
@@ -362,7 +347,6 @@ index 0000000..d9c7277
 +import androidx.compose.material3.LocalContentColor
 +import androidx.compose.material3.MaterialTheme
 +import androidx.compose.material3.ProvideTextStyle
-+import androidx.compose.material3.Surface
 +import androidx.compose.runtime.Composable
 +import androidx.compose.runtime.CompositionLocalProvider
 +import androidx.compose.runtime.LaunchedEffect
@@ -448,10 +432,14 @@ index 0000000..d9c7277
 +    }
 +}
 diff --git a/app/src/main/java/eu/kanade/presentation/components/TabbedDialog.kt b/app/src/main/java/eu/kanade/presentation/components/TabbedDialog.kt
-index 69b58c6..ec0e48c 100644
+index 69b58c6..7917644 100644
 --- a/app/src/main/java/eu/kanade/presentation/components/TabbedDialog.kt
 +++ b/app/src/main/java/eu/kanade/presentation/components/TabbedDialog.kt
-@@ -5,10 +5,13 @@ import androidx.compose.foundation.layout.Box
+@@ -1,22 +1,23 @@
+ package eu.kanade.presentation.components
+ 
+-import androidx.compose.animation.animateContentSize
+ import androidx.compose.foundation.layout.Box
  import androidx.compose.foundation.layout.Column
  import androidx.compose.foundation.layout.ColumnScope
  import androidx.compose.foundation.layout.Row
@@ -464,18 +452,18 @@ index 69b58c6..ec0e48c 100644
 +import androidx.compose.foundation.shape.CircleShape
  import androidx.compose.material.icons.Icons
  import androidx.compose.material.icons.filled.MoreVert
- import androidx.compose.material3.HorizontalDivider
-@@ -16,7 +19,9 @@ import androidx.compose.material3.Icon
+-import androidx.compose.material3.HorizontalDivider
+ import androidx.compose.material3.Icon
  import androidx.compose.material3.IconButton
  import androidx.compose.material3.MaterialTheme
- import androidx.compose.material3.PrimaryTabRow
+-import androidx.compose.material3.PrimaryTabRow
+-import androidx.compose.material3.Tab
 +import androidx.compose.material3.Surface
- import androidx.compose.material3.Tab
 +import androidx.compose.material3.Text
  import androidx.compose.runtime.Composable
  import androidx.compose.runtime.getValue
  import androidx.compose.runtime.mutableStateOf
-@@ -25,6 +30,9 @@ import androidx.compose.runtime.rememberCoroutineScope
+@@ -25,12 +26,14 @@ import androidx.compose.runtime.rememberCoroutineScope
  import androidx.compose.runtime.setValue
  import androidx.compose.ui.Alignment
  import androidx.compose.ui.Modifier
@@ -485,7 +473,13 @@ index 69b58c6..ec0e48c 100644
  import androidx.compose.ui.unit.dp
  import androidx.compose.ui.util.fastForEachIndexed
  import kotlinx.collections.immutable.ImmutableList
-@@ -55,28 +63,46 @@ fun TabbedDialog(
+ import kotlinx.coroutines.launch
+ import tachiyomi.i18n.MR
+-import tachiyomi.presentation.core.components.material.TabText
+ import tachiyomi.presentation.core.i18n.stringResource
+ 
+ object TabbedDialogPaddings {
+@@ -55,28 +58,46 @@ fun TabbedDialog(
  
          Column {
              Row {
@@ -548,7 +542,7 @@ index 69b58c6..ec0e48c 100644
                  verticalAlignment = Alignment.Top,
                  pageContent = { page -> content(page) },
 diff --git a/app/src/main/java/eu/kanade/presentation/components/TabbedScreen.kt b/app/src/main/java/eu/kanade/presentation/components/TabbedScreen.kt
-index 5799bcf..31df486 100644
+index 5799bcf..0682abc 100644
 --- a/app/src/main/java/eu/kanade/presentation/components/TabbedScreen.kt
 +++ b/app/src/main/java/eu/kanade/presentation/components/TabbedScreen.kt
 @@ -1,5 +1,7 @@
@@ -559,23 +553,28 @@ index 5799bcf..31df486 100644
  import androidx.compose.foundation.layout.Column
  import androidx.compose.foundation.layout.PaddingValues
  import androidx.compose.foundation.layout.calculateEndPadding
-@@ -11,7 +13,6 @@ import androidx.compose.foundation.pager.PagerState
+@@ -9,11 +11,7 @@ import androidx.compose.foundation.layout.padding
+ import androidx.compose.foundation.pager.HorizontalPager
+ import androidx.compose.foundation.pager.PagerState
  import androidx.compose.foundation.pager.rememberPagerState
- import androidx.compose.material3.MaterialTheme
- import androidx.compose.material3.PrimaryTabRow
+-import androidx.compose.material3.MaterialTheme
+-import androidx.compose.material3.PrimaryTabRow
 -import androidx.compose.material3.SnackbarHost
  import androidx.compose.material3.SnackbarHostState
- import androidx.compose.material3.Tab
+-import androidx.compose.material3.Tab
  import androidx.compose.runtime.Composable
-@@ -30,6 +31,7 @@ import kotlinx.collections.immutable.ImmutableList
+ import androidx.compose.runtime.collectAsState
+ import androidx.compose.runtime.getValue
+@@ -30,7 +28,7 @@ import kotlinx.collections.immutable.ImmutableList
  import kotlinx.collections.immutable.persistentListOf
  import kotlinx.coroutines.launch
  import tachiyomi.presentation.core.components.material.Scaffold
+-import tachiyomi.presentation.core.components.material.TabText
 +import tachiyomi.presentation.core.components.material.SnackbarHost
- import tachiyomi.presentation.core.components.material.TabText
  import tachiyomi.presentation.core.i18n.stringResource
  
-@@ -99,19 +101,13 @@ fun TabbedScreen(
+ @Composable
+@@ -99,19 +97,13 @@ fun TabbedScreen(
                  end = contentPadding.calculateEndPadding(LocalLayoutDirection.current),
              ),
          ) {
@@ -602,7 +601,7 @@ index 5799bcf..31df486 100644
              HorizontalPager(
                  modifier = Modifier.fillMaxSize(),
 diff --git a/app/src/main/java/eu/kanade/presentation/history/HistoryScreen.kt b/app/src/main/java/eu/kanade/presentation/history/HistoryScreen.kt
-index e82e910..ca74a25 100644
+index e82e910..36353b7 100644
 --- a/app/src/main/java/eu/kanade/presentation/history/HistoryScreen.kt
 +++ b/app/src/main/java/eu/kanade/presentation/history/HistoryScreen.kt
 @@ -12,7 +12,6 @@ import androidx.compose.material.icons.outlined.FlipToBack
@@ -613,14 +612,7 @@ index e82e910..ca74a25 100644
  import androidx.compose.material3.SnackbarHostState
  import androidx.compose.material3.Text
  import androidx.compose.runtime.Composable
-@@ -30,17 +29,18 @@ import eu.kanade.presentation.theme.TachiyomiPreviewTheme
- import eu.kanade.presentation.util.animateItemFastScroll
- import eu.kanade.tachiyomi.ui.history.HistoryScreenModel
- import eu.kanade.tachiyomi.ui.history.HistoryScreenModel.HistorySelectionOptions
-+import java.time.LocalDate
- import kotlinx.collections.immutable.persistentListOf
- import tachiyomi.domain.history.model.HistoryWithRelations
- import tachiyomi.i18n.MR
+@@ -36,6 +35,7 @@ import tachiyomi.i18n.MR
  import tachiyomi.presentation.core.components.FastScrollLazyColumn
  import tachiyomi.presentation.core.components.ListGroupHeader
  import tachiyomi.presentation.core.components.material.Scaffold
@@ -628,70 +620,47 @@ index e82e910..ca74a25 100644
  import tachiyomi.presentation.core.i18n.stringResource
  import tachiyomi.presentation.core.screens.EmptyScreen
  import tachiyomi.presentation.core.screens.LoadingScreen
- import tachiyomi.presentation.core.theme.active
--import java.time.LocalDate
- 
- @Composable
- fun HistoryScreen(
 diff --git a/app/src/main/java/eu/kanade/presentation/history/components/HistoryItem.kt b/app/src/main/java/eu/kanade/presentation/history/components/HistoryItem.kt
-index eece59f..8cfb8b2 100644
+index eece59f..0bc60b8 100644
 --- a/app/src/main/java/eu/kanade/presentation/history/components/HistoryItem.kt
 +++ b/app/src/main/java/eu/kanade/presentation/history/components/HistoryItem.kt
-@@ -1,11 +1,13 @@
- package eu.kanade.presentation.history.components
- 
-+import androidx.compose.foundation.background
- import androidx.compose.foundation.combinedClickable
- import androidx.compose.foundation.layout.Column
- import androidx.compose.foundation.layout.Row
- import androidx.compose.foundation.layout.fillMaxHeight
- import androidx.compose.foundation.layout.height
- import androidx.compose.foundation.layout.padding
-+import androidx.compose.foundation.shape.RoundedCornerShape
- import androidx.compose.material.icons.Icons
- import androidx.compose.material.icons.filled.Circle
- import androidx.compose.material.icons.outlined.Delete
-@@ -22,6 +24,7 @@ import androidx.compose.runtime.mutableFloatStateOf
- import androidx.compose.runtime.remember
- import androidx.compose.ui.Alignment
- import androidx.compose.ui.Modifier
-+import androidx.compose.ui.draw.clip
- import androidx.compose.ui.graphics.Color
- import androidx.compose.ui.hapticfeedback.HapticFeedbackType
- import androidx.compose.ui.platform.LocalHapticFeedback
-@@ -73,6 +76,9 @@ fun HistoryItem(
+@@ -41,6 +41,7 @@ import exh.debug.DebugToggles
+ import tachiyomi.domain.history.model.HistoryWithRelations
+ import tachiyomi.i18n.MR
+ import tachiyomi.i18n.kmk.KMR
++import tachiyomi.presentation.core.components.expressiveCard
+ import tachiyomi.presentation.core.components.material.DISABLED_ALPHA
+ import tachiyomi.presentation.core.components.material.padding
+ import tachiyomi.presentation.core.i18n.stringResource
+@@ -73,6 +74,7 @@ fun HistoryItem(
      // KMK <--
      Row(
          modifier = modifier
-+            .padding(horizontal = 12.dp, vertical = 2.dp)
-+            .clip(RoundedCornerShape(16.dp))
-+            .background(MaterialTheme.colorScheme.surfaceContainer)
++            .expressiveCard()
              // KMK -->
              .selectedBackground(selected)
              .combinedClickable(
 diff --git a/app/src/main/java/eu/kanade/presentation/library/LibrarySettingsDialog.kt b/app/src/main/java/eu/kanade/presentation/library/LibrarySettingsDialog.kt
-index ff46086..581ed40 100644
+index ff46086..6ab89a6 100644
 --- a/app/src/main/java/eu/kanade/presentation/library/LibrarySettingsDialog.kt
 +++ b/app/src/main/java/eu/kanade/presentation/library/LibrarySettingsDialog.kt
-@@ -1,6 +1,7 @@
+@@ -1,47 +1,42 @@
  package eu.kanade.presentation.library
  
  import android.content.res.Configuration
-+import androidx.compose.foundation.background
- import androidx.compose.foundation.clickable
- import androidx.compose.foundation.layout.Arrangement
+-import androidx.compose.foundation.clickable
+-import androidx.compose.foundation.layout.Arrangement
  import androidx.compose.foundation.layout.Column
-@@ -8,11 +9,21 @@ import androidx.compose.foundation.layout.ColumnScope
- import androidx.compose.foundation.layout.Row
- import androidx.compose.foundation.layout.Spacer
- import androidx.compose.foundation.layout.fillMaxWidth
-+import androidx.compose.foundation.layout.heightIn
+ import androidx.compose.foundation.layout.ColumnScope
+-import androidx.compose.foundation.layout.Row
+-import androidx.compose.foundation.layout.Spacer
+-import androidx.compose.foundation.layout.fillMaxWidth
  import androidx.compose.foundation.layout.padding
  import androidx.compose.foundation.rememberScrollState
-+import androidx.compose.foundation.shape.RoundedCornerShape
  import androidx.compose.foundation.verticalScroll
  import androidx.compose.material.icons.Icons
  import androidx.compose.material.icons.filled.Refresh
+-import androidx.compose.material3.Checkbox
 +import androidx.compose.material.icons.outlined.Bookmark
 +import androidx.compose.material.icons.outlined.DoneAll
 +import androidx.compose.material.icons.outlined.Download
@@ -700,18 +669,50 @@ index ff46086..581ed40 100644
 +import androidx.compose.material.icons.outlined.PlayCircle
 +import androidx.compose.material.icons.outlined.Schedule
 +import androidx.compose.material.icons.outlined.Sync
- import androidx.compose.material3.Checkbox
  import androidx.compose.material3.FilterChip
  import androidx.compose.material3.MaterialTheme
-@@ -26,6 +37,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
+ import androidx.compose.material3.Text
+ import androidx.compose.runtime.Composable
+ import androidx.compose.runtime.collectAsState
+ import androidx.compose.runtime.getValue
+-import androidx.compose.runtime.mutableStateOf
+ import androidx.compose.runtime.remember
+-import androidx.compose.runtime.saveable.rememberSaveable
  import androidx.compose.runtime.setValue
- import androidx.compose.ui.Alignment
+-import androidx.compose.ui.Alignment
  import androidx.compose.ui.Modifier
-+import androidx.compose.ui.draw.clip
  import androidx.compose.ui.platform.LocalConfiguration
  import androidx.compose.ui.res.painterResource
- import androidx.compose.ui.unit.dp
-@@ -129,6 +141,7 @@ private fun ColumnScope.FilterPage(
+-import androidx.compose.ui.unit.dp
+ import androidx.compose.ui.util.fastForEach
+ import dev.icerock.moko.resources.StringResource
+-import eu.kanade.presentation.category.visualName
+ import eu.kanade.presentation.components.TabbedDialog
+ import eu.kanade.presentation.components.TabbedDialogPaddings
+-import eu.kanade.presentation.more.settings.widget.TriStateListDialog
+ import eu.kanade.tachiyomi.R
+ import eu.kanade.tachiyomi.ui.library.LibrarySettingsScreenModel
+ import kotlinx.collections.immutable.persistentListOf
+ import kotlinx.collections.immutable.toImmutableList
+ import kotlinx.coroutines.flow.map
+ import tachiyomi.core.common.preference.TriState
+-import tachiyomi.core.common.preference.toggle
+ import tachiyomi.domain.category.model.Category
+ import tachiyomi.domain.library.model.LibraryDisplayMode
+ import tachiyomi.domain.library.model.LibraryGroup
+@@ -56,11 +51,9 @@ import tachiyomi.presentation.core.components.CheckboxItem
+ import tachiyomi.presentation.core.components.HeadingItem
+ import tachiyomi.presentation.core.components.IconItem
+ import tachiyomi.presentation.core.components.SettingsChipRow
+-import tachiyomi.presentation.core.components.SettingsItemsPaddings
+ import tachiyomi.presentation.core.components.SliderItem
+ import tachiyomi.presentation.core.components.SortItem
+ import tachiyomi.presentation.core.components.TriStateItem
+-import tachiyomi.presentation.core.components.material.TextButton
+ import tachiyomi.presentation.core.i18n.stringResource
+ import tachiyomi.presentation.core.util.collectAsState
+ 
+@@ -129,6 +122,7 @@ private fun ColumnScope.FilterPage(
  
      TriStateItem(
          label = stringResource(MR.strings.label_downloaded),
@@ -719,7 +720,7 @@ index ff46086..581ed40 100644
          state = if (downloadedOnly) {
              TriState.ENABLED_IS
          } else {
-@@ -140,24 +153,28 @@ private fun ColumnScope.FilterPage(
+@@ -140,24 +134,28 @@ private fun ColumnScope.FilterPage(
      val filterUnread by screenModel.libraryPreferences.filterUnread.collectAsState()
      TriStateItem(
          label = stringResource(MR.strings.action_filter_unread),
@@ -748,15 +749,15 @@ index ff46086..581ed40 100644
          state = filterCompleted,
          onClick = { screenModel.toggleFilter(LibraryPreferences::filterCompleted) },
      )
-@@ -168,6 +185,7 @@ private fun ColumnScope.FilterPage(
+@@ -168,6 +166,7 @@ private fun ColumnScope.FilterPage(
          val filterIntervalCustom by screenModel.libraryPreferences.filterIntervalCustom.collectAsState()
          TriStateItem(
              label = stringResource(MR.strings.action_filter_interval_custom),
-+        icon = Icons.Outlined.Schedule,
++            icon = Icons.Outlined.Schedule,
              state = filterIntervalCustom,
              onClick = { screenModel.toggleFilter(LibraryPreferences::filterIntervalCustom) },
          )
-@@ -176,17 +194,12 @@ private fun ColumnScope.FilterPage(
+@@ -176,18 +175,12 @@ private fun ColumnScope.FilterPage(
      val filterLewd by screenModel.libraryPreferences.filterLewd.collectAsState()
      TriStateItem(
          label = stringResource(SYMR.strings.lewd),
@@ -772,18 +773,19 @@ index ff46086..581ed40 100644
 -        categories = categories,
 -    )
 -    // KMK <--
- 
+-
      val trackers by screenModel.trackersFlow.collectAsState()
      when (trackers.size) {
-@@ -198,6 +211,7 @@ private fun ColumnScope.FilterPage(
+         0 -> {
+@@ -198,6 +191,7 @@ private fun ColumnScope.FilterPage(
              val filterTracker by screenModel.libraryPreferences.filterTracking(service.id.toInt()).collectAsState()
              TriStateItem(
                  label = stringResource(MR.strings.action_filter_tracked),
-+        icon = Icons.Outlined.Sync,
++                icon = Icons.Outlined.Sync,
                  state = filterTracker,
                  onClick = { screenModel.toggleTracker(service.id.toInt()) },
              )
-@@ -465,58 +479,3 @@ private fun ColumnScope.GroupPage(
+@@ -465,58 +459,3 @@ private fun ColumnScope.GroupPage(
      }
  }
  // SY <--
@@ -843,23 +845,21 @@ index ff46086..581ed40 100644
 -}
 -// KMK <--
 diff --git a/app/src/main/java/eu/kanade/presentation/library/components/CommonMangaItem.kt b/app/src/main/java/eu/kanade/presentation/library/components/CommonMangaItem.kt
-index 5485474..2b6b930 100644
+index 5485474..3eb55b4 100644
 --- a/app/src/main/java/eu/kanade/presentation/library/components/CommonMangaItem.kt
 +++ b/app/src/main/java/eu/kanade/presentation/library/components/CommonMangaItem.kt
-@@ -1,7 +1,12 @@
+@@ -1,7 +1,10 @@
  package eu.kanade.presentation.library.components
  
-+import androidx.compose.animation.core.animateFloatAsState
 +import androidx.compose.animation.core.spring
 +import androidx.compose.foundation.LocalIndication
  import androidx.compose.foundation.background
  import androidx.compose.foundation.combinedClickable
 +import androidx.compose.foundation.interaction.MutableInteractionSource
-+import androidx.compose.foundation.interaction.collectIsPressedAsState
  import androidx.compose.foundation.layout.Box
  import androidx.compose.foundation.layout.BoxScope
  import androidx.compose.foundation.layout.Column
-@@ -26,6 +31,7 @@ import androidx.compose.material3.contentColorFor
+@@ -26,6 +29,7 @@ import androidx.compose.material3.contentColorFor
  import androidx.compose.runtime.Composable
  import androidx.compose.runtime.CompositionLocalProvider
  import androidx.compose.runtime.MutableFloatState
@@ -867,31 +867,16 @@ index 5485474..2b6b930 100644
  import androidx.compose.runtime.mutableFloatStateOf
  import androidx.compose.runtime.remember
  import androidx.compose.ui.Alignment
-@@ -35,6 +41,7 @@ import androidx.compose.ui.draw.drawBehind
- import androidx.compose.ui.graphics.Brush
- import androidx.compose.ui.graphics.Color
- import androidx.compose.ui.graphics.Shadow
-+import androidx.compose.ui.graphics.graphicsLayer
- import androidx.compose.ui.layout.ContentScale
- import androidx.compose.ui.text.TextStyle
- import androidx.compose.ui.text.style.TextOverflow
-@@ -44,12 +51,14 @@ import androidx.compose.ui.unit.sp
+@@ -44,6 +48,8 @@ import androidx.compose.ui.unit.sp
  import eu.kanade.presentation.manga.components.MangaCover
  import eu.kanade.presentation.manga.components.MangaCoverHide
  import eu.kanade.presentation.manga.components.RatioSwitchToPanorama
 +import eu.kanade.presentation.util.pressScale
 +import eu.kanade.presentation.util.sharedCover
  import exh.debug.DebugToggles
-+import tachiyomi.domain.manga.model.MangaCover as MangaCoverModel
  import tachiyomi.i18n.MR
  import tachiyomi.presentation.core.components.BadgeGroup
- import tachiyomi.presentation.core.i18n.stringResource
- import tachiyomi.presentation.core.util.selectedBackground
--import tachiyomi.domain.manga.model.MangaCover as MangaCoverModel
- 
- object CommonMangaItemDefaults {
-     val GridHorizontalSpacer = 4.dp
-@@ -103,6 +112,7 @@ fun MangaCompactGridItem(
+@@ -103,6 +109,7 @@ fun MangaCompactGridItem(
                  // KMK -->
                  if (DebugToggles.HIDE_COVER_IMAGE_ONLY_SHOW_COLOR.enabled) {
                      MangaCoverHide.Book(
@@ -899,7 +884,7 @@ index 5485474..2b6b930 100644
                          modifier = Modifier
                              .fillMaxWidth(),
                          bgColor = bgColor ?: MaterialTheme.colorScheme.surface.takeIf { isSelected },
-@@ -111,10 +121,12 @@ fun MangaCompactGridItem(
+@@ -111,10 +118,12 @@ fun MangaCompactGridItem(
                  } else {
                      // KMK <--
                      MangaCover.Book(
@@ -912,7 +897,7 @@ index 5485474..2b6b930 100644
                              .fillMaxWidth(),
                          data = coverData,
                          // KMK -->
-@@ -158,7 +170,7 @@ private fun BoxScope.CoverTextOverlay(
+@@ -158,7 +167,7 @@ private fun BoxScope.CoverTextOverlay(
  ) {
      Box(
          modifier = Modifier
@@ -921,7 +906,7 @@ index 5485474..2b6b930 100644
              .background(
                  Brush.verticalGradient(
                      0f to Color.Transparent,
-@@ -239,6 +251,7 @@ fun MangaComfortableGridItem(
+@@ -239,6 +248,7 @@ fun MangaComfortableGridItem(
                      // KMK -->
                      if (DebugToggles.HIDE_COVER_IMAGE_ONLY_SHOW_COLOR.enabled) {
                          MangaCoverHide.Book(
@@ -929,7 +914,7 @@ index 5485474..2b6b930 100644
                              modifier = Modifier
                                  .fillMaxWidth(),
                              bgColor = bgColor ?: MaterialTheme.colorScheme.surface.takeIf { isSelected },
-@@ -247,10 +260,12 @@ fun MangaComfortableGridItem(
+@@ -247,10 +257,12 @@ fun MangaComfortableGridItem(
                      } else {
                          if (fitToPanoramaCover && usePanoramaCover && coverIsWide) {
                              MangaCover.Panorama(
@@ -942,7 +927,7 @@ index 5485474..2b6b930 100644
                                      .fillMaxWidth(),
                                  data = coverData,
                                  // KMK -->
-@@ -266,10 +281,12 @@ fun MangaComfortableGridItem(
+@@ -266,10 +278,12 @@ fun MangaComfortableGridItem(
                          } else {
                              // KMK <--
                              MangaCover.Book(
@@ -955,7 +940,7 @@ index 5485474..2b6b930 100644
                                      .fillMaxWidth(),
                                  data = coverData,
                                  // KMK -->
-@@ -347,7 +364,7 @@ private fun MangaGridCover(
+@@ -347,7 +361,7 @@ private fun MangaGridCover(
          if (badgesStart != null) {
              BadgeGroup(
                  modifier = Modifier
@@ -964,7 +949,7 @@ index 5485474..2b6b930 100644
                      .align(Alignment.TopStart),
                  content = badgesStart,
              )
-@@ -356,7 +373,7 @@ private fun MangaGridCover(
+@@ -356,7 +370,7 @@ private fun MangaGridCover(
          if (badgesEnd != null) {
              BadgeGroup(
                  modifier = Modifier
@@ -973,7 +958,7 @@ index 5485474..2b6b930 100644
                      .align(Alignment.TopEnd),
                  content = badgesEnd,
              )
-@@ -395,10 +412,15 @@ private fun GridItemSelectable(
+@@ -395,10 +409,15 @@ private fun GridItemSelectable(
      modifier: Modifier = Modifier,
      content: @Composable () -> Unit,
  ) {
@@ -990,7 +975,7 @@ index 5485474..2b6b930 100644
                  onClick = onClick,
                  onLongClick = onLongClick,
              )
-@@ -459,6 +481,7 @@ fun MangaListItem(
+@@ -459,6 +478,7 @@ fun MangaListItem(
          // KMK -->
          if (DebugToggles.HIDE_COVER_IMAGE_ONLY_SHOW_COLOR.enabled) {
              MangaCoverHide.Square(
@@ -998,7 +983,7 @@ index 5485474..2b6b930 100644
                  modifier = Modifier
                      .fillMaxHeight(),
                  bgColor = bgColor ?: MaterialTheme.colorScheme.surface.takeIf { isSelected },
-@@ -467,6 +490,7 @@ fun MangaListItem(
+@@ -467,6 +487,7 @@ fun MangaListItem(
          } else {
              // KMK <--
              MangaCover.Square(
@@ -1007,10 +992,20 @@ index 5485474..2b6b930 100644
                      // KMK -->
                      // .alpha(coverAlpha)
 diff --git a/app/src/main/java/eu/kanade/presentation/library/components/LibraryBadges.kt b/app/src/main/java/eu/kanade/presentation/library/components/LibraryBadges.kt
-index 76e2963..a3e2665 100644
+index 76e2963..2d0ea10 100644
 --- a/app/src/main/java/eu/kanade/presentation/library/components/LibraryBadges.kt
 +++ b/app/src/main/java/eu/kanade/presentation/library/components/LibraryBadges.kt
-@@ -37,7 +37,7 @@ internal fun DownloadsBadge(count: Long) {
+@@ -27,7 +27,8 @@ import tachiyomi.source.local.isLocal
+ internal fun DownloadsBadge(count: Long) {
+     if (count > 0) {
+         Badge(
+-            text = "$count",
++            text = "↓$count",
++            emphasized = true,
+             color = MaterialTheme.colorScheme.tertiary,
+             textColor = MaterialTheme.colorScheme.onTertiary,
+         )
+@@ -37,7 +38,7 @@ internal fun DownloadsBadge(count: Long) {
  @Composable
  internal fun UnreadBadge(count: Long) {
      if (count > 0) {
@@ -1020,7 +1015,7 @@ index 76e2963..a3e2665 100644
  }
  
 diff --git a/app/src/main/java/eu/kanade/presentation/library/components/LibraryContent.kt b/app/src/main/java/eu/kanade/presentation/library/components/LibraryContent.kt
-index 1616db2..bf5d535 100644
+index 1616db2..6a17c3f 100644
 --- a/app/src/main/java/eu/kanade/presentation/library/components/LibraryContent.kt
 +++ b/app/src/main/java/eu/kanade/presentation/library/components/LibraryContent.kt
 @@ -1,5 +1,7 @@
@@ -1031,7 +1026,11 @@ index 1616db2..bf5d535 100644
  import androidx.compose.foundation.layout.Column
  import androidx.compose.foundation.layout.PaddingValues
  import androidx.compose.foundation.layout.calculateEndPadding
-@@ -48,6 +50,7 @@ fun LibraryContent(
+@@ -44,10 +46,10 @@ fun LibraryContent(
+     onToggleRangeSelection: (Category, LibraryManga) -> Unit,
+     onRefresh: () -> Boolean,
+     onGlobalSearchClicked: () -> Unit,
+-    getItemCountForCategory: (Category) -> Int?,
      getDisplayMode: (Int) -> PreferenceMutableState<LibraryDisplayMode>,
      getColumnsForOrientation: (Boolean) -> PreferenceMutableState<Int>,
      getItemsForCategory: (Category) -> List<LibraryItem>,
@@ -1039,7 +1038,7 @@ index 1616db2..bf5d535 100644
  ) {
      Column(
          modifier = Modifier.padding(
-@@ -78,10 +81,10 @@ fun LibraryContent(
+@@ -78,10 +80,10 @@ fun LibraryContent(
              LibraryTabs(
                  categories = categories,
                  pagerState = pagerState,
@@ -1053,33 +1052,27 @@ index 1616db2..bf5d535 100644
                  },
              )
 diff --git a/app/src/main/java/eu/kanade/presentation/library/components/LibraryTabs.kt b/app/src/main/java/eu/kanade/presentation/library/components/LibraryTabs.kt
-index 6aa87a0..cd18848 100644
+index 6aa87a0..13e2c55 100644
 --- a/app/src/main/java/eu/kanade/presentation/library/components/LibraryTabs.kt
 +++ b/app/src/main/java/eu/kanade/presentation/library/components/LibraryTabs.kt
-@@ -1,16 +1,22 @@
- package eu.kanade.presentation.library.components
+@@ -2,49 +2,27 @@ package eu.kanade.presentation.library.components
  
-+import androidx.compose.foundation.background
  import androidx.compose.foundation.layout.Column
-+import androidx.compose.foundation.layout.padding
  import androidx.compose.foundation.pager.PagerState
-+import androidx.compose.foundation.shape.CircleShape
- import androidx.compose.material3.HorizontalDivider
- import androidx.compose.material3.MaterialTheme
- import androidx.compose.material3.PrimaryScrollableTabRow
- import androidx.compose.material3.Tab
+-import androidx.compose.material3.HorizontalDivider
+-import androidx.compose.material3.MaterialTheme
+-import androidx.compose.material3.PrimaryScrollableTabRow
+-import androidx.compose.material3.Tab
  import androidx.compose.runtime.Composable
  import androidx.compose.ui.Modifier
-+import androidx.compose.ui.draw.clip
-+import androidx.compose.ui.graphics.Color
- import androidx.compose.ui.unit.dp
+-import androidx.compose.ui.unit.dp
  import androidx.compose.ui.zIndex
  import eu.kanade.presentation.category.visualName
 +import eu.kanade.presentation.components.PillTabRow
  import tachiyomi.domain.category.model.Category
- import tachiyomi.presentation.core.components.material.TabText
+-import tachiyomi.presentation.core.components.material.TabText
  
-@@ -18,33 +24,16 @@ import tachiyomi.presentation.core.components.material.TabText
+ @Composable
  internal fun LibraryTabs(
      categories: List<Category>,
      pagerState: PagerState,
@@ -1122,7 +1115,7 @@ index 6aa87a0..cd18848 100644
      }
  }
 diff --git a/app/src/main/java/eu/kanade/presentation/manga/MangaScreen.kt b/app/src/main/java/eu/kanade/presentation/manga/MangaScreen.kt
-index 0e0d1f5..4164489 100644
+index 0e0d1f5..3bae201 100644
 --- a/app/src/main/java/eu/kanade/presentation/manga/MangaScreen.kt
 +++ b/app/src/main/java/eu/kanade/presentation/manga/MangaScreen.kt
 @@ -22,6 +22,7 @@ import androidx.compose.foundation.lazy.LazyListScope
@@ -1133,7 +1126,7 @@ index 0e0d1f5..4164489 100644
  import androidx.compose.foundation.verticalScroll
  import androidx.compose.material.icons.Icons
  import androidx.compose.material.icons.filled.PlayArrow
-@@ -30,11 +31,11 @@ import androidx.compose.material3.HorizontalDivider
+@@ -30,7 +31,6 @@ import androidx.compose.material3.HorizontalDivider
  import androidx.compose.material3.Icon
  import androidx.compose.material3.MaterialTheme
  import androidx.compose.material3.SmallExtendedFloatingActionButton
@@ -1141,16 +1134,7 @@ index 0e0d1f5..4164489 100644
  import androidx.compose.material3.SnackbarHostState
  import androidx.compose.material3.Text
  import androidx.compose.material3.animateFloatingActionButton
- import androidx.compose.runtime.Composable
-+import androidx.compose.runtime.CompositionLocalProvider
- import androidx.compose.runtime.MutableFloatState
- import androidx.compose.runtime.State
- import androidx.compose.runtime.derivedStateOf
-@@ -71,11 +72,14 @@ import eu.kanade.presentation.components.relativeDateText
- import eu.kanade.presentation.manga.components.ChapterDownloadAction
- import eu.kanade.presentation.manga.components.ChapterHeader
- import eu.kanade.presentation.manga.components.ExpandableMangaDescription
-+import eu.kanade.presentation.manga.components.LocalQuickActions
+@@ -74,8 +74,11 @@ import eu.kanade.presentation.manga.components.ExpandableMangaDescription
  import eu.kanade.presentation.manga.components.MangaActionRow
  import eu.kanade.presentation.manga.components.MangaBottomActionMenu
  import eu.kanade.presentation.manga.components.MangaChapterListItem
@@ -1158,21 +1142,11 @@ index 0e0d1f5..4164489 100644
  import eu.kanade.presentation.manga.components.MangaInfoBox
  import eu.kanade.presentation.manga.components.MangaInfoButtons
 +import eu.kanade.presentation.manga.components.MangaProgressCard
++import eu.kanade.presentation.manga.components.MangaQuickActions
  import eu.kanade.presentation.manga.components.MangaToolbar
  import eu.kanade.presentation.manga.components.MissingChapterCountListItem
  import eu.kanade.presentation.manga.components.OutlinedButtonWithArrow
-@@ -110,6 +114,10 @@ import exh.ui.metadata.adapters.LanraragiDescription
- import exh.ui.metadata.adapters.MangaDexDescription
- import exh.ui.metadata.adapters.NHentaiDescription
- import exh.ui.metadata.adapters.PururinDescription
-+import java.time.Instant
-+import java.time.ZoneId
-+import java.time.ZonedDateTime
-+import kotlin.math.roundToInt
- import tachiyomi.domain.chapter.model.Chapter
- import tachiyomi.domain.chapter.service.missingChaptersCount
- import tachiyomi.domain.library.service.LibraryPreferences
-@@ -122,6 +130,7 @@ import tachiyomi.presentation.core.components.TwoPanelBox
+@@ -122,6 +125,7 @@ import tachiyomi.presentation.core.components.TwoPanelBox
  import tachiyomi.presentation.core.components.VerticalFastScroller
  import tachiyomi.presentation.core.components.material.PullRefresh
  import tachiyomi.presentation.core.components.material.Scaffold
@@ -1180,18 +1154,7 @@ index 0e0d1f5..4164489 100644
  import tachiyomi.presentation.core.components.material.padding
  import tachiyomi.presentation.core.i18n.stringResource
  import tachiyomi.presentation.core.util.collectAsState
-@@ -129,10 +138,6 @@ import tachiyomi.presentation.core.util.shouldExpandFAB
- import tachiyomi.source.local.isLocal
- import uy.kohesive.injekt.Injekt
- import uy.kohesive.injekt.api.get
--import java.time.Instant
--import java.time.ZoneId
--import java.time.ZonedDateTime
--import kotlin.math.roundToInt
- 
- @Composable
- fun MangaScreen(
-@@ -530,6 +535,7 @@ private fun MangaScreenSmallImpl(
+@@ -530,6 +534,7 @@ private fun MangaScreenSmallImpl(
                  chapters.fastAny { !it.chapter.read } && !isAnySelected
              }
              SmallExtendedFloatingActionButton(
@@ -1199,38 +1162,7 @@ index 0e0d1f5..4164489 100644
                  text = {
                      val isReading = remember(state.chapters) {
                          state.chapters.fastAny { it.chapter.read }
-@@ -613,6 +619,30 @@ private fun MangaScreenSmallImpl(
-                         key = MangaScreenItem.INFO_BOX,
-                         contentType = MangaScreenItem.INFO_BOX,
-                     ) {
-+                        CompositionLocalProvider(
-+                            LocalQuickActions provides {
-+                                MangaActionRow(
-+                            favorite = state.manga.favorite,
-+                            trackingCount = state.trackingCount,
-+                            nextUpdate = nextUpdate,
-+                            isUserIntervalMode = state.manga.fetchInterval < 0,
-+                            onAddToLibraryClicked = onAddToLibraryClicked,
-+                            onWebViewClicked = onWebViewClicked,
-+                            onWebViewLongClicked = onWebViewLongClicked,
-+                            onTrackingClicked = onTrackingClicked,
-+                            onEditIntervalClicked = onEditIntervalClicked,
-+                            onEditCategory = onEditCategoryClicked,
-+                            // SY -->
-+                            onMergeClicked = onMergeClicked.takeUnless { state.showMergeInOverflow },
-+                            // SY <--
-+                            // KMK -->
-+                            status = state.manga.status,
-+                            interval = state.manga.fetchInterval,
-+                            // KMK <--
-+                            showFavorite = false,
-+                        )
-+                            },
-+                        ) {
-                         MangaInfoBox(
-                             isTabletUi = false,
-                             appBarPadding = topPadding,
-@@ -630,31 +660,24 @@ private fun MangaScreenSmallImpl(
+@@ -630,31 +635,32 @@ private fun MangaScreenSmallImpl(
                              onCoverLoaded = onCoverLoaded,
                              coverRatio = coverRatio,
                              // KMK <--
@@ -1241,8 +1173,16 @@ index 0e0d1f5..4164489 100644
 +                                    onLongClick = onEditCategoryClicked,
 +                                )
 +                            },
++                        )
++                        MangaQuickActions(
++                            status = state.manga.status,
++                            tracking = state.trackingCount > 0,
++                            onTrackingClick = onTrackingClicked,
++                            onIntervalClick = onEditIntervalClicked,
++                            onWebViewClick = onWebViewClicked,
++                            onWebViewLongClick = onWebViewLongClicked,
++                            onMergeClick = onMergeClicked.takeUnless { state.showMergeInOverflow },
                          )
-+                        }
                      }
  
                      item(
@@ -1275,7 +1215,7 @@ index 0e0d1f5..4164489 100644
                          )
                      }
  
-@@ -986,6 +1009,7 @@ private fun MangaScreenLargeImpl(
+@@ -986,6 +992,7 @@ private fun MangaScreenLargeImpl(
                  chapters.fastAny { !it.chapter.read } && !isAnySelected
              }
              SmallExtendedFloatingActionButton(
@@ -1283,7 +1223,7 @@ index 0e0d1f5..4164489 100644
                  text = {
                      val isReading = remember(state.chapters) {
                          state.chapters.fastAny { it.chapter.read }
-@@ -1082,6 +1106,17 @@ private fun MangaScreenLargeImpl(
+@@ -1082,6 +1089,17 @@ private fun MangaScreenLargeImpl(
                              onCoverLoaded = onCoverLoaded,
                              coverRatio = coverRatio,
                              // KMK <--
@@ -1301,16 +1241,8 @@ index 0e0d1f5..4164489 100644
                          )
                          MangaActionRow(
                              favorite = state.manga.favorite,
-@@ -1101,6 +1136,7 @@ private fun MangaScreenLargeImpl(
-                             status = state.manga.status,
-                             interval = state.manga.fetchInterval,
-                             // KMK <--
-+                            showFavorite = false,
-                         )
-                         // SY -->
-                         metadataDescription?.invoke(
 diff --git a/app/src/main/java/eu/kanade/presentation/manga/components/MangaChapterListItem.kt b/app/src/main/java/eu/kanade/presentation/manga/components/MangaChapterListItem.kt
-index fa53c90..1ece483 100644
+index fa53c90..f7b5290 100644
 --- a/app/src/main/java/eu/kanade/presentation/manga/components/MangaChapterListItem.kt
 +++ b/app/src/main/java/eu/kanade/presentation/manga/components/MangaChapterListItem.kt
 @@ -1,6 +1,9 @@
@@ -1331,15 +1263,16 @@ index fa53c90..1ece483 100644
  import androidx.compose.material.icons.Icons
  import androidx.compose.material.icons.filled.Bookmark
  import androidx.compose.material.icons.filled.Circle
-@@ -31,6 +35,7 @@ import androidx.compose.runtime.remember
+@@ -31,7 +35,7 @@ import androidx.compose.runtime.remember
  import androidx.compose.runtime.setValue
  import androidx.compose.ui.Alignment
  import androidx.compose.ui.Modifier
+-import androidx.compose.ui.draw.clipToBounds
 +import androidx.compose.ui.draw.clip
- import androidx.compose.ui.draw.clipToBounds
  import androidx.compose.ui.graphics.Color
  import androidx.compose.ui.graphics.vector.ImageVector
-@@ -95,8 +100,12 @@ fun MangaChapterListItem(
+ import androidx.compose.ui.platform.LocalDensity
+@@ -95,8 +99,12 @@ fun MangaChapterListItem(
          )
      }
  
@@ -1353,7 +1286,7 @@ index fa53c90..1ece483 100644
          startActions = listOfNotNull(swipeStart),
          endActions = listOfNotNull(swipeEnd),
          swipeThreshold = swipeActionThreshold,
-@@ -104,8 +113,11 @@ fun MangaChapterListItem(
+@@ -104,8 +112,11 @@ fun MangaChapterListItem(
      ) {
          Row(
              modifier = Modifier
@@ -1406,19 +1339,18 @@ index 55b4885..b4183f4 100644
  import tachiyomi.presentation.core.util.clickableNoIndication
  
 diff --git a/app/src/main/java/eu/kanade/presentation/manga/components/MangaInfoHeader.kt b/app/src/main/java/eu/kanade/presentation/manga/components/MangaInfoHeader.kt
-index d23f1e8..a637429 100644
+index d23f1e8..3f44470 100644
 --- a/app/src/main/java/eu/kanade/presentation/manga/components/MangaInfoHeader.kt
 +++ b/app/src/main/java/eu/kanade/presentation/manga/components/MangaInfoHeader.kt
-@@ -7,6 +7,8 @@ import androidx.compose.animation.graphics.res.animatedVectorResource
+@@ -7,6 +7,7 @@ import androidx.compose.animation.graphics.res.animatedVectorResource
  import androidx.compose.animation.graphics.res.rememberAnimatedVectorPainter
  import androidx.compose.animation.graphics.vector.AnimatedImageVector
  import androidx.compose.foundation.background
 +import androidx.compose.foundation.combinedClickable
-+import androidx.compose.foundation.interaction.MutableInteractionSource
  import androidx.compose.foundation.layout.Arrangement
  import androidx.compose.foundation.layout.Box
  import androidx.compose.foundation.layout.Column
-@@ -18,11 +20,15 @@ import androidx.compose.foundation.layout.RowScope
+@@ -18,11 +19,15 @@ import androidx.compose.foundation.layout.RowScope
  import androidx.compose.foundation.layout.Spacer
  import androidx.compose.foundation.layout.fillMaxWidth
  import androidx.compose.foundation.layout.height
@@ -1434,15 +1366,15 @@ index d23f1e8..a637429 100644
  import androidx.compose.foundation.text.appendInlineContent
  import androidx.compose.foundation.text.selection.SelectionContainer
  import androidx.compose.material.icons.Icons
-@@ -53,6 +59,7 @@ import androidx.compose.material3.Text
- import androidx.compose.runtime.Composable
- import androidx.compose.runtime.CompositionLocalProvider
- import androidx.compose.runtime.MutableFloatState
-+import androidx.compose.runtime.compositionLocalOf
- import androidx.compose.runtime.getValue
- import androidx.compose.runtime.mutableIntStateOf
- import androidx.compose.runtime.mutableStateOf
-@@ -63,6 +70,7 @@ import androidx.compose.ui.Alignment
+@@ -31,7 +36,6 @@ import androidx.compose.material.icons.filled.Brush
+ import androidx.compose.material.icons.filled.Favorite
+ import androidx.compose.material.icons.filled.HourglassDisabled
+ import androidx.compose.material.icons.filled.HourglassEmpty
+-import androidx.compose.material.icons.filled.PersonOutline
+ import androidx.compose.material.icons.filled.Warning
+ import androidx.compose.material.icons.outlined.AttachMoney
+ import androidx.compose.material.icons.outlined.Block
+@@ -63,6 +67,7 @@ import androidx.compose.ui.Alignment
  import androidx.compose.ui.Modifier
  import androidx.compose.ui.draw.alpha
  import androidx.compose.ui.draw.blur
@@ -1450,41 +1382,15 @@ index d23f1e8..a637429 100644
  import androidx.compose.ui.draw.clipToBounds
  import androidx.compose.ui.draw.drawWithContent
  import androidx.compose.ui.graphics.Brush
-@@ -91,9 +99,14 @@ import com.mikepenz.markdown.model.markdownAnnotatorConfig
+@@ -91,6 +96,7 @@ import com.mikepenz.markdown.model.markdownAnnotatorConfig
  import com.mikepenz.markdown.utils.getUnescapedTextInNode
  import eu.kanade.domain.ui.UiPreferences
  import eu.kanade.presentation.components.DropdownMenu
-+import eu.kanade.presentation.util.pressScale
 +import eu.kanade.presentation.util.sharedCover
  import eu.kanade.tachiyomi.R
  import eu.kanade.tachiyomi.source.model.SManga
  import eu.kanade.tachiyomi.util.system.copyToClipboard
-+import java.time.Instant
-+import java.time.temporal.ChronoUnit
-+import kotlin.math.roundToInt
- import org.intellij.markdown.MarkdownElementTypes
- import org.intellij.markdown.MarkdownTokenTypes
- import org.intellij.markdown.ast.findChildOfType
-@@ -101,6 +114,7 @@ import tachiyomi.domain.library.service.LibraryPreferences
- import tachiyomi.domain.library.service.LibraryPreferences.Companion.MANGA_NON_COMPLETED
- import tachiyomi.domain.manga.interactor.FetchInterval
- import tachiyomi.domain.manga.model.Manga
-+import tachiyomi.domain.manga.model.MangaCover as DomainMangaCover
- import tachiyomi.i18n.MR
- import tachiyomi.i18n.kmk.KMR
- import tachiyomi.i18n.sy.SYMR
-@@ -114,10 +128,6 @@ import tachiyomi.presentation.core.util.collectAsState
- import tachiyomi.presentation.core.util.secondaryItemAlpha
- import uy.kohesive.injekt.Injekt
- import uy.kohesive.injekt.api.get
--import java.time.Instant
--import java.time.temporal.ChronoUnit
--import kotlin.math.roundToInt
--import tachiyomi.domain.manga.model.MangaCover as DomainMangaCover
- 
- @Composable
- fun MangaInfoBox(
-@@ -138,6 +148,7 @@ fun MangaInfoBox(
+@@ -138,6 +144,7 @@ fun MangaInfoBox(
      onCoverLoaded: (DomainMangaCover) -> Unit,
      coverRatio: MutableFloatState,
      // KMK <--
@@ -1492,7 +1398,7 @@ index d23f1e8..a637429 100644
  ) {
      // KMK -->
      val usePanoramaCover by Injekt.get<UiPreferences>().usePanoramaCoverMangaInfo.collectAsState()
-@@ -177,15 +188,16 @@ fun MangaInfoBox(
+@@ -177,10 +184,10 @@ fun MangaInfoBox(
                  }
                  // KMK -->
                  .background(MaterialTheme.colorScheme.surfaceTint.copy(alpha = 0.4f))
@@ -1505,121 +1411,15 @@ index d23f1e8..a637429 100644
          )
  
          // Manga & source info
-         CompositionLocalProvider(LocalContentColor provides MaterialTheme.colorScheme.onSurface) {
-             if (!isTabletUi) {
-+                Column {
-                 MangaAndSourceTitlesSmall(
-                     appBarPadding = appBarPadding,
-                     manga = manga,
-@@ -204,7 +216,10 @@ fun MangaInfoBox(
+@@ -204,6 +211,7 @@ fun MangaInfoBox(
                      usePanoramaCover = usePanoramaCover,
                      topAlignCover = topAlignCover,
                      // KMK <--
 +                    favoriteButton = favoriteButton,
                  )
-+                    QuickActionsRow(manga.status)
-+                }
              } else {
                  MangaAndSourceTitlesLarge(
-                     appBarPadding = appBarPadding,
-@@ -229,6 +244,41 @@ fun MangaInfoBox(
-     }
- }
- 
-+/** Icon-only actions shown next to the status in the phone header */
-+val LocalQuickActions = compositionLocalOf<(@Composable () -> Unit)?> { null }
-+private val LocalCompactActions = compositionLocalOf { false }
-+
-+@Composable
-+private fun QuickActionsRow(status: Long) {
-+    val quickActions = LocalQuickActions.current ?: return
-+    val (icon, label) = when (status) {
-+        SManga.ONGOING.toLong() -> Icons.Outlined.Schedule to MR.strings.ongoing
-+        SManga.COMPLETED.toLong() -> Icons.Outlined.DoneAll to MR.strings.completed
-+        SManga.LICENSED.toLong() -> Icons.Outlined.AttachMoney to MR.strings.licensed
-+        SManga.PUBLISHING_FINISHED.toLong() -> Icons.Outlined.Done to MR.strings.publishing_finished
-+        SManga.CANCELLED.toLong() -> Icons.Outlined.Close to MR.strings.cancelled
-+        SManga.ON_HIATUS.toLong() -> Icons.Outlined.Pause to MR.strings.on_hiatus
-+        else -> Icons.Outlined.Block to MR.strings.unknown
-+    }
-+    Row(
-+        modifier = Modifier
-+            .fillMaxWidth()
-+            .padding(start = 16.dp, top = 12.dp, end = 16.dp),
-+        horizontalArrangement = Arrangement.spacedBy(8.dp),
-+    ) {
-+        // Status, icon only
-+        Box(
-+            modifier = Modifier
-+                .size(40.dp)
-+                .background(MaterialTheme.colorScheme.surfaceContainerHigh, CircleShape),
-+            contentAlignment = Alignment.Center,
-+        ) {
-+            Icon(imageVector = icon, contentDescription = stringResource(label), modifier = Modifier.size(20.dp))
-+        }
-+        CompositionLocalProvider(LocalCompactActions provides true, content = quickActions)
-+    }
-+}
-+
- @Composable
- fun MangaActionRow(
-     favorite: Boolean,
-@@ -249,6 +299,7 @@ fun MangaActionRow(
-     interval: Int,
-     // KMK <--
-     modifier: Modifier = Modifier,
-+    showFavorite: Boolean = true,
- ) {
-     // KMK -->
-     val libraryPreferences: LibraryPreferences = Injekt.get()
-@@ -276,18 +327,25 @@ fun MangaActionRow(
-         }
-     }
- 
--    Row(modifier = modifier.padding(start = 16.dp, top = 8.dp, end = 16.dp)) {
--        MangaActionButton(
--            title = if (favorite) {
--                stringResource(MR.strings.in_library)
--            } else {
--                stringResource(MR.strings.add_to_library)
--            },
--            icon = if (favorite) Icons.Filled.Favorite else Icons.Outlined.FavoriteBorder,
--            color = if (favorite) MaterialTheme.colorScheme.primary else defaultActionButtonColor,
--            onClick = onAddToLibraryClicked,
--            onLongClick = onEditCategory,
--        )
-+    val compact = LocalCompactActions.current
-+    Row(
-+        modifier = if (compact) modifier.fillMaxWidth() else modifier.padding(horizontal = 13.dp, vertical = 4.dp),
-+        horizontalArrangement = if (compact) Arrangement.spacedBy(8.dp) else Arrangement.Start,
-+    ) {
-+        if (showFavorite) {
-+            MangaActionButton(
-+                title = if (favorite) {
-+                    stringResource(MR.strings.in_library)
-+                } else {
-+                    stringResource(MR.strings.add_to_library)
-+                },
-+                icon = if (favorite) Icons.Filled.Favorite else Icons.Outlined.FavoriteBorder,
-+                color = if (favorite) MaterialTheme.colorScheme.primary else defaultActionButtonColor,
-+                onClick = onAddToLibraryClicked,
-+                onLongClick = onEditCategory,
-+                weight = 1.7f,
-+            )
-+        }
-         MangaActionButton(
-             title = when (nextUpdateDays) {
-                 null -> stringResource(MR.strings.not_applicable)
-@@ -327,6 +385,8 @@ fun MangaActionRow(
-             color = if (trackingCount == 0) defaultActionButtonColor else MaterialTheme.colorScheme.primary,
-             onClick = onTrackingClicked,
-         )
-+        // WebView sits apart, at the end of the row
-+        if (compact) Spacer(Modifier.weight(1f))
-         if (onWebViewClicked != null) {
-             MangaActionButton(
-                 title = stringResource(MR.strings.action_web_view),
-@@ -368,13 +428,25 @@ fun ExpandableMangaDescription(
+@@ -368,13 +376,25 @@ fun ExpandableMangaDescription(
      val uiPreferences = Injekt.get<UiPreferences>()
      val pureDarkMode = uiPreferences.themeDarkAmoled.get()
      // KMK <--
@@ -1646,7 +1446,7 @@ index d23f1e8..a637429 100644
          MangaSummary(
              description = desc,
              expanded = expanded,
-@@ -585,7 +657,75 @@ private fun MangaAndSourceTitlesSmall(
+@@ -585,7 +605,76 @@ private fun MangaAndSourceTitlesSmall(
      usePanoramaCover: Boolean = false,
      topAlignCover: Boolean = false,
      // KMK <--
@@ -1683,6 +1483,7 @@ index d23f1e8..a637429 100644
 +                    verticalArrangement = Arrangement.spacedBy(2.dp),
 +                ) {
 +                    MangaContentInfo(
++                        showStatus = false,
 +                        fixedHeight = true,
 +                        title = manga.title,
 +                        author = manga.author,
@@ -1722,7 +1523,7 @@ index d23f1e8..a637429 100644
      Row(
          modifier = Modifier
              .fillMaxWidth()
-@@ -594,7 +734,7 @@ private fun MangaAndSourceTitlesSmall(
+@@ -594,7 +683,7 @@ private fun MangaAndSourceTitlesSmall(
          verticalAlignment = if (topAlignCover) Alignment.Top else Alignment.CenterVertically,
      ) {
          // KMK -->
@@ -1731,7 +1532,7 @@ index d23f1e8..a637429 100644
              MangaCover.Panorama(
                  modifier = Modifier
                      .sizeIn(maxHeight = 100.dp)
-@@ -615,28 +755,6 @@ private fun MangaAndSourceTitlesSmall(
+@@ -615,33 +704,12 @@ private fun MangaAndSourceTitlesSmall(
                  },
                  // KMK <--
              )
@@ -1760,7 +1561,13 @@ index d23f1e8..a637429 100644
          }
          Column(
              verticalArrangement = Arrangement.spacedBy(2.dp),
-@@ -657,6 +775,7 @@ private fun MangaAndSourceTitlesSmall(
+         ) {
+             MangaContentInfo(
++                showStatus = false,
+                 title = manga.title,
+                 author = manga.author,
+                 artist = manga.artist,
+@@ -657,6 +725,7 @@ private fun MangaAndSourceTitlesSmall(
                  onSourceClick = onSourceClick,
                  // KMK <--
              )
@@ -1768,15 +1575,16 @@ index d23f1e8..a637429 100644
          }
      }
  }
-@@ -679,6 +798,7 @@ private fun ColumnScope.MangaContentInfo(
+@@ -679,6 +748,8 @@ private fun ColumnScope.MangaContentInfo(
      librarySearch: (query: String) -> Unit,
      onSourceClick: () -> Unit,
      // KMK <--
 +    fixedHeight: Boolean = false,
++    showStatus: Boolean = true,
  ) {
      val context = LocalContext.current
      // KMK -->
-@@ -717,7 +837,10 @@ private fun ColumnScope.MangaContentInfo(
+@@ -717,7 +788,10 @@ private fun ColumnScope.MangaContentInfo(
      Text(
          text = title.ifBlank { stringResource(MR.strings.unknown_title) },
          style = MaterialTheme.typography.titleLarge,
@@ -1788,7 +1596,7 @@ index d23f1e8..a637429 100644
              onLongClick = {
                  if (title.isNotBlank()) {
                      // KMK -->
-@@ -731,73 +854,19 @@ private fun ColumnScope.MangaContentInfo(
+@@ -731,143 +805,144 @@ private fun ColumnScope.MangaContentInfo(
          textAlign = textAlign,
      )
  
@@ -1798,7 +1606,16 @@ index d23f1e8..a637429 100644
 -        modifier = Modifier.secondaryItemAlpha(),
 -        horizontalArrangement = Arrangement.spacedBy(MaterialTheme.padding.extraSmall),
 -        verticalAlignment = Alignment.CenterVertically,
--    ) {
++    FlowRow(
++        modifier = Modifier
++            .fillMaxWidth()
++            .padding(top = 8.dp),
++        horizontalArrangement = Arrangement.spacedBy(
++            8.dp,
++            if (textAlign == TextAlign.Center) Alignment.CenterHorizontally else Alignment.Start,
++        ),
++        verticalArrangement = Arrangement.spacedBy(8.dp),
+     ) {
 -        Icon(
 -            imageVector = Icons.Filled.PersonOutline,
 -            contentDescription = null,
@@ -1817,7 +1634,18 @@ index d23f1e8..a637429 100644
 -                            showMenu = true
 -                            // KMK <--
 -                        }
--                    },
++        if (showStatus) {
++            InfoPill {
++                Icon(
++                    imageVector = when (status) {
++                        SManga.ONGOING.toLong() -> Icons.Outlined.Schedule
++                        SManga.COMPLETED.toLong() -> Icons.Outlined.DoneAll
++                        SManga.LICENSED.toLong() -> Icons.Outlined.AttachMoney
++                        SManga.PUBLISHING_FINISHED.toLong() -> Icons.Outlined.Done
++                        SManga.CANCELLED.toLong() -> Icons.Outlined.Close
++                        SManga.ON_HIATUS.toLong() -> Icons.Outlined.Pause
++                        else -> Icons.Outlined.Block
+                     },
 -                    onClick = { if (!author.isNullOrBlank()) doSearch(author, true) },
 -                ),
 -            textAlign = textAlign,
@@ -1840,80 +1668,84 @@ index d23f1e8..a637429 100644
 -                style = MaterialTheme.typography.titleSmall,
 -                modifier = Modifier
 -                    .clickableNoIndication(
--                        onLongClick = {
++                    contentDescription = null,
++                    modifier = Modifier
++                        .padding(end = 4.dp)
++                        .size(16.dp),
++                )
++                // With quick actions the status is only its icon, to save room
++                if (showStatus) {
++                    ProvideTextStyle(MaterialTheme.typography.bodyMedium) {
++                        Text(
++                            text = when (status) {
++                                SManga.ONGOING.toLong() -> stringResource(MR.strings.ongoing)
++                                SManga.COMPLETED.toLong() -> stringResource(MR.strings.completed)
++                                SManga.LICENSED.toLong() -> stringResource(MR.strings.licensed)
++                                SManga.PUBLISHING_FINISHED.toLong() -> stringResource(MR.strings.publishing_finished)
++                                SManga.CANCELLED.toLong() -> stringResource(MR.strings.cancelled)
++                                SManga.ON_HIATUS.toLong() -> stringResource(MR.strings.on_hiatus)
++                                else -> stringResource(MR.strings.unknown)
++                            },
++                            overflow = TextOverflow.Ellipsis,
++                            maxLines = 1,
++                        )
++                        // KMK -->
++                        if (isSourceIncognito) {
++                            Spacer(modifier = Modifier.width(6.dp))
++                            Icon(
++                                painter = rememberVectorPainter(ImageVector.vectorResource(R.drawable.ic_glasses_with_hat_24dp)),
++                                contentDescription = stringResource(MR.strings.pref_incognito_mode),
++                                modifier = Modifier
++                                    .padding(end = 4.dp)
++                                    .size(16.dp),
++                                tint = MaterialTheme.colorScheme.primary,
++                            )
++                        }
++                        // KMK <--
++                    }
++                }
++            }
++        }
++        InfoPill {
++            ProvideTextStyle(MaterialTheme.typography.bodyMedium) {
++                if (isStubSource) {
++                    Icon(
++                        imageVector = Icons.Filled.Warning,
++                        contentDescription = null,
++                        modifier = Modifier
++                            .padding(end = 4.dp)
++                            .size(16.dp),
++                        tint = MaterialTheme.colorScheme.error,
++                    )
++                }
++                Text(
++                    text = sourceName,
++                    modifier = Modifier.clickableNoIndication(
++                        // KMK -->
+                         onLongClick = {
 -                            // KMK -->
 -                            tagSelected = artist
--                            showMenu = true
++                            tagSelected = sourceName
+                             showMenu = true
 -                            // KMK <--
--                        },
+                         },
 -                        onClick = { doSearch(artist, true) },
--                    ),
++                        onClick = {
++                            onSourceClick()
++                        },
++                        // KMK <--
+                     ),
 -                textAlign = textAlign,
 -            )
--        }
--    }
--
--    Spacer(modifier = Modifier.height(2.dp))
--
--    Row(
--        modifier = Modifier.secondaryItemAlpha(),
--        verticalAlignment = Alignment.CenterVertically,
-+    val quickActions = LocalQuickActions.current
-+    FlowRow(
-+        modifier = Modifier
-+            .fillMaxWidth()
-+            .padding(top = 8.dp),
-+        horizontalArrangement = Arrangement.spacedBy(
-+            8.dp,
-+            if (textAlign == TextAlign.Center) Alignment.CenterHorizontally else Alignment.Start,
-+        ),
-+        verticalArrangement = Arrangement.spacedBy(8.dp),
-     ) {
-+        if (quickActions == null) {
-+        InfoPill {
-         Icon(
-             imageVector = when (status) {
-                 SManga.ONGOING.toLong() -> Icons.Outlined.Schedule
-@@ -813,6 +882,8 @@ private fun ColumnScope.MangaContentInfo(
-                 .padding(end = 4.dp)
-                 .size(16.dp),
-         )
-+        // With quick actions the status is only its icon, to save room
-+        if (quickActions == null) {
-         ProvideTextStyle(MaterialTheme.typography.bodyMedium) {
-             Text(
-                 text = when (status) {
-@@ -829,7 +900,7 @@ private fun ColumnScope.MangaContentInfo(
-             )
-             // KMK -->
-             if (isSourceIncognito) {
--                DotSeparatorText()
-+                Spacer(modifier = Modifier.width(6.dp))
-                 Icon(
-                     painter = rememberVectorPainter(ImageVector.vectorResource(R.drawable.ic_glasses_with_hat_24dp)),
-                     contentDescription = stringResource(MR.strings.pref_incognito_mode),
-@@ -840,7 +911,12 @@ private fun ColumnScope.MangaContentInfo(
-                 )
-             }
-             // KMK <--
--            DotSeparatorText()
-+        }
-+        }
-+        }
-+        }
-+        InfoPill {
-+        ProvideTextStyle(MaterialTheme.typography.bodyMedium) {
-             if (isStubSource) {
-                 Icon(
-                     imageVector = Icons.Filled.Warning,
-@@ -868,6 +944,55 @@ private fun ColumnScope.MangaContentInfo(
-                 maxLines = 1,
-             )
++                    overflow = TextOverflow.Ellipsis,
++                    maxLines = 1,
++                )
++            }
          }
-+        }
-+    }
+     }
 +}
-+
+ 
+-    Spacer(modifier = Modifier.height(2.dp))
 +@Composable
 +private fun InfoPill(content: @Composable RowScope.() -> Unit) {
 +    Row(
@@ -1925,7 +1757,7 @@ index d23f1e8..a637429 100644
 +        content = content,
 +    )
 +}
-+
+ 
 +@Composable
 +fun MangaFavoriteButton(
 +    favorite: Boolean,
@@ -1935,7 +1767,8 @@ index d23f1e8..a637429 100644
 +) {
 +    val colors = MaterialTheme.colorScheme
 +    val contentColor = if (favorite) colors.onPrimary else colors.primary
-+    Row(
+     Row(
+-        modifier = Modifier.secondaryItemAlpha(),
 +        modifier = modifier
 +            .fillMaxWidth()
 +            .padding(top = 8.dp)
@@ -1945,11 +1778,23 @@ index d23f1e8..a637429 100644
 +            .heightIn(min = 48.dp)
 +            .padding(horizontal = 16.dp),
 +        horizontalArrangement = Arrangement.Center,
-+        verticalAlignment = Alignment.CenterVertically,
-+    ) {
-+        Icon(
+         verticalAlignment = Alignment.CenterVertically,
+     ) {
+         Icon(
+-            imageVector = when (status) {
+-                SManga.ONGOING.toLong() -> Icons.Outlined.Schedule
+-                SManga.COMPLETED.toLong() -> Icons.Outlined.DoneAll
+-                SManga.LICENSED.toLong() -> Icons.Outlined.AttachMoney
+-                SManga.PUBLISHING_FINISHED.toLong() -> Icons.Outlined.Done
+-                SManga.CANCELLED.toLong() -> Icons.Outlined.Close
+-                SManga.ON_HIATUS.toLong() -> Icons.Outlined.Pause
+-                else -> Icons.Outlined.Block
+-            },
 +            imageVector = if (favorite) Icons.Filled.Favorite else Icons.Outlined.FavoriteBorder,
-+            contentDescription = null,
+             contentDescription = null,
+-            modifier = Modifier
+-                .padding(end = 4.dp)
+-                .size(16.dp),
 +            tint = contentColor,
 +            modifier = Modifier.size(20.dp),
 +        )
@@ -1958,11 +1803,66 @@ index d23f1e8..a637429 100644
 +            text = stringResource(if (favorite) MR.strings.in_library else MR.strings.add_to_library),
 +            style = MaterialTheme.typography.titleSmall,
 +            color = contentColor,
-+        )
+         )
+-        ProvideTextStyle(MaterialTheme.typography.bodyMedium) {
+-            Text(
+-                text = when (status) {
+-                    SManga.ONGOING.toLong() -> stringResource(MR.strings.ongoing)
+-                    SManga.COMPLETED.toLong() -> stringResource(MR.strings.completed)
+-                    SManga.LICENSED.toLong() -> stringResource(MR.strings.licensed)
+-                    SManga.PUBLISHING_FINISHED.toLong() -> stringResource(MR.strings.publishing_finished)
+-                    SManga.CANCELLED.toLong() -> stringResource(MR.strings.cancelled)
+-                    SManga.ON_HIATUS.toLong() -> stringResource(MR.strings.on_hiatus)
+-                    else -> stringResource(MR.strings.unknown)
+-                },
+-                overflow = TextOverflow.Ellipsis,
+-                maxLines = 1,
+-            )
+-            // KMK -->
+-            if (isSourceIncognito) {
+-                DotSeparatorText()
+-                Icon(
+-                    painter = rememberVectorPainter(ImageVector.vectorResource(R.drawable.ic_glasses_with_hat_24dp)),
+-                    contentDescription = stringResource(MR.strings.pref_incognito_mode),
+-                    modifier = Modifier
+-                        .padding(end = 4.dp)
+-                        .size(16.dp),
+-                    tint = MaterialTheme.colorScheme.primary,
+-                )
+-            }
+-            // KMK <--
+-            DotSeparatorText()
+-            if (isStubSource) {
+-                Icon(
+-                    imageVector = Icons.Filled.Warning,
+-                    contentDescription = null,
+-                    modifier = Modifier
+-                        .padding(end = 4.dp)
+-                        .size(16.dp),
+-                    tint = MaterialTheme.colorScheme.error,
+-                )
+-            }
+-            Text(
+-                text = sourceName,
+-                modifier = Modifier.clickableNoIndication(
+-                    // KMK -->
+-                    onLongClick = {
+-                        tagSelected = sourceName
+-                        showMenu = true
+-                    },
+-                    onClick = {
+-                        onSourceClick()
+-                    },
+-                    // KMK <--
+-                ),
+-                overflow = TextOverflow.Ellipsis,
+-                maxLines = 1,
+-            )
+-        }
      }
  }
  
-@@ -967,7 +1092,7 @@ private fun MangaSummary(
+@@ -967,7 +1042,7 @@ private fun MangaSummary(
              },
              {
                  // scrim
@@ -1971,78 +1871,6 @@ index d23f1e8..a637429 100644
                  Box(
                      modifier = Modifier.background(Brush.verticalGradient(colors = colors)),
                      contentAlignment = Alignment.Center,
-@@ -1017,23 +1142,68 @@ private fun RowScope.MangaActionButton(
-     color: Color,
-     onClick: () -> Unit,
-     onLongClick: (() -> Unit)? = null,
-+    weight: Float = 1f,
- ) {
-+    if (LocalCompactActions.current) {
-+        // WebView is filled so that it stands out, active states are tonal
-+        val colors = MaterialTheme.colorScheme
-+        val container = when {
-+            icon == Icons.Outlined.Public -> colors.primary
-+            color == colors.primary -> colors.primaryContainer
-+            else -> colors.surfaceContainerHigh
-+        }
-+        val content = when (container) {
-+            colors.primary -> colors.onPrimary
-+            colors.primaryContainer -> colors.onPrimaryContainer
-+            else -> colors.onSurface
-+        }
-+        Box(
-+            modifier = Modifier
-+                .size(40.dp)
-+                .clip(CircleShape)
-+                .background(container)
-+                .combinedClickable(onClick = onClick, onLongClick = onLongClick),
-+            contentAlignment = Alignment.Center,
-+        ) {
-+            Icon(imageVector = icon, contentDescription = title, tint = content, modifier = Modifier.size(20.dp))
-+        }
-+        return
-+    }
-+    // Readable content on both the filled and the tonal background
-+    val contentColor = if (color == MaterialTheme.colorScheme.primary) {
-+        MaterialTheme.colorScheme.onPrimary
-+    } else {
-+        MaterialTheme.colorScheme.onSurface
-+    }
-+    val interactionSource = remember { MutableInteractionSource() }
-     TextButton(
-+        interactionSource = interactionSource,
-         onClick = onClick,
--        modifier = Modifier.weight(1f),
-+        modifier = Modifier
-+            .weight(weight)
-+            .padding(horizontal = 3.dp)
-+            .pressScale(interactionSource)
-+            .clip(RoundedCornerShape(28.dp))
-+            .background(
-+                if (color == MaterialTheme.colorScheme.primary) {
-+                    MaterialTheme.colorScheme.primary
-+                } else {
-+                    MaterialTheme.colorScheme.surfaceContainerHigh
-+                },
-+            ),
-         onLongClick = onLongClick,
-     ) {
-         Column(horizontalAlignment = Alignment.CenterHorizontally) {
-             Icon(
-                 imageVector = icon,
-                 contentDescription = null,
--                tint = color,
-+                tint = contentColor,
-                 modifier = Modifier.size(20.dp),
-             )
-             Spacer(Modifier.height(4.dp))
-             Text(
-                 text = title,
--                color = color,
-+                color = contentColor,
-                 fontSize = 12.sp,
-                 textAlign = TextAlign.Center,
-             )
 diff --git a/app/src/main/java/eu/kanade/presentation/manga/components/MangaProgressCard.kt b/app/src/main/java/eu/kanade/presentation/manga/components/MangaProgressCard.kt
 new file mode 100644
 index 0000000..2492c9a
@@ -2129,11 +1957,151 @@ index 0000000..2492c9a
 +        }
 +    }
 +}
+diff --git a/app/src/main/java/eu/kanade/presentation/manga/components/MangaQuickActions.kt b/app/src/main/java/eu/kanade/presentation/manga/components/MangaQuickActions.kt
+new file mode 100644
+index 0000000..3e54625
+--- /dev/null
++++ b/app/src/main/java/eu/kanade/presentation/manga/components/MangaQuickActions.kt
+@@ -0,0 +1,134 @@
++package eu.kanade.presentation.manga.components
++
++import androidx.compose.foundation.combinedClickable
++import androidx.compose.foundation.layout.Arrangement
++import androidx.compose.foundation.layout.Row
++import androidx.compose.foundation.layout.RowScope
++import androidx.compose.foundation.layout.fillMaxWidth
++import androidx.compose.foundation.layout.height
++import androidx.compose.foundation.layout.padding
++import androidx.compose.foundation.layout.size
++import androidx.compose.foundation.shape.CircleShape
++import androidx.compose.foundation.shape.RoundedCornerShape
++import androidx.compose.material.icons.Icons
++import androidx.compose.material.icons.automirrored.outlined.CallMerge
++import androidx.compose.material.icons.outlined.AttachMoney
++import androidx.compose.material.icons.outlined.Block
++import androidx.compose.material.icons.outlined.Close
++import androidx.compose.material.icons.outlined.Done
++import androidx.compose.material.icons.outlined.DoneAll
++import androidx.compose.material.icons.outlined.HourglassEmpty
++import androidx.compose.material.icons.outlined.Pause
++import androidx.compose.material.icons.outlined.Public
++import androidx.compose.material.icons.outlined.Schedule
++import androidx.compose.material.icons.outlined.Sync
++import androidx.compose.material3.Icon
++import androidx.compose.material3.MaterialTheme
++import androidx.compose.material3.Surface
++import androidx.compose.material3.Text
++import androidx.compose.runtime.Composable
++import androidx.compose.ui.Alignment
++import androidx.compose.ui.Modifier
++import androidx.compose.ui.graphics.Color
++import androidx.compose.ui.graphics.vector.ImageVector
++import androidx.compose.ui.unit.dp
++import eu.kanade.tachiyomi.source.model.SManga
++import tachiyomi.i18n.MR
++import tachiyomi.presentation.core.i18n.stringResource
++
++/**
++ * Phone actions under the cover: one centered pill split in segments
++ * (status, update interval, tracking) and the WebView button apart.
++ */
++@Composable
++fun MangaQuickActions(
++    status: Long,
++    tracking: Boolean,
++    onTrackingClick: () -> Unit,
++    onIntervalClick: (() -> Unit)?,
++    onWebViewClick: (() -> Unit)?,
++    onWebViewLongClick: (() -> Unit)?,
++    onMergeClick: (() -> Unit)?,
++) {
++    val statusIcon = when (status) {
++        SManga.ONGOING.toLong() -> Icons.Outlined.Schedule
++        SManga.COMPLETED.toLong() -> Icons.Outlined.DoneAll
++        SManga.LICENSED.toLong() -> Icons.Outlined.AttachMoney
++        SManga.PUBLISHING_FINISHED.toLong() -> Icons.Outlined.Done
++        SManga.CANCELLED.toLong() -> Icons.Outlined.Close
++        SManga.ON_HIATUS.toLong() -> Icons.Outlined.Pause
++        else -> Icons.Outlined.Block
++    }
++    val colors = MaterialTheme.colorScheme
++    // Two columns that line up with the cover and the info above
++    Row(
++        modifier = Modifier
++            .fillMaxWidth()
++            .padding(start = 16.dp, top = 12.dp, end = 16.dp),
++        horizontalArrangement = Arrangement.spacedBy(16.dp),
++    ) {
++        if (onWebViewClick != null) {
++            // Same width as the cover
++            Surface(color = colors.primary, shape = CircleShape) {
++                Row(
++                    modifier = Modifier
++                        .combinedClickable(onClick = onWebViewClick, onLongClick = onWebViewLongClick)
++                        .size(width = 140.dp, height = 48.dp),
++                    horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
++                    verticalAlignment = Alignment.CenterVertically,
++                ) {
++                    Icon(imageVector = Icons.Outlined.Public, contentDescription = null)
++                    Text(
++                        text = stringResource(MR.strings.action_web_view),
++                        style = MaterialTheme.typography.titleSmall,
++                    )
++                }
++            }
++        }
++        Row(
++            modifier = Modifier.weight(1f),
++            horizontalArrangement = Arrangement.spacedBy(2.dp),
++        ) {
++            Segment(statusIcon, start = true)
++            Segment(Icons.Outlined.HourglassEmpty, onClick = onIntervalClick)
++            Segment(
++                icon = if (tracking) Icons.Outlined.Done else Icons.Outlined.Sync,
++                container = if (tracking) colors.primaryContainer else colors.surfaceContainerHigh,
++                end = onMergeClick == null,
++                onClick = onTrackingClick,
++            )
++            if (onMergeClick != null) {
++                Segment(Icons.AutoMirrored.Outlined.CallMerge, end = true, onClick = onMergeClick)
++            }
++        }
++    }
++}
++
++@Composable
++private fun RowScope.Segment(
++    icon: ImageVector,
++    container: Color = MaterialTheme.colorScheme.surfaceContainerHigh,
++    start: Boolean = false,
++    end: Boolean = false,
++    onClick: (() -> Unit)? = null,
++    onLongClick: (() -> Unit)? = null,
++) {
++    // Round outer corners, small inner ones
++    val left = if (start) 24.dp else 6.dp
++    val right = if (end) 24.dp else 6.dp
++    Surface(
++        modifier = Modifier.weight(1f),
++        color = container,
++        shape = RoundedCornerShape(left, right, right, left),
++    ) {
++        Icon(
++            imageVector = icon,
++            contentDescription = null,
++            modifier = Modifier
++                .combinedClickable(enabled = onClick != null, onClick = { onClick?.invoke() }, onLongClick = onLongClick)
++                .fillMaxWidth()
++                .height(48.dp)
++                .padding(vertical = 13.dp),
++        )
++    }
++}
 diff --git a/app/src/main/java/eu/kanade/presentation/manga/components/NamespaceTags.kt b/app/src/main/java/eu/kanade/presentation/manga/components/NamespaceTags.kt
-index 809322e..4a3b126 100644
+index 809322e..165934e 100644
 --- a/app/src/main/java/eu/kanade/presentation/manga/components/NamespaceTags.kt
 +++ b/app/src/main/java/eu/kanade/presentation/manga/components/NamespaceTags.kt
-@@ -7,10 +7,12 @@ import androidx.compose.foundation.layout.FlowRow
+@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.FlowRow
  import androidx.compose.foundation.layout.Row
  import androidx.compose.foundation.layout.fillMaxWidth
  import androidx.compose.foundation.layout.padding
@@ -2141,19 +2109,6 @@ index 809322e..4a3b126 100644
  import androidx.compose.material3.ElevatedSuggestionChip
  import androidx.compose.material3.LocalMinimumInteractiveComponentSize
  import androidx.compose.material3.MaterialTheme
- import androidx.compose.material3.SuggestionChip
-+import androidx.compose.material3.SuggestionChipDefaults as SuggestionChipDefaultsM3
- import androidx.compose.material3.Surface
- import androidx.compose.material3.Text
- import androidx.compose.runtime.Composable
-@@ -31,7 +33,6 @@ import exh.metadata.metadata.base.RaisedTag
- import exh.source.EXH_SOURCE_ID
- import exh.source.eHentaiSourceIds
- import exh.util.SourceTagsUtil
--import androidx.compose.material3.SuggestionChipDefaults as SuggestionChipDefaultsM3
- 
- @Immutable
- data class DisplayTag(
 @@ -175,6 +176,7 @@ fun TagsChip(
              if (borderM3 != null || pureDarkMode) {
                  // KMK <--
@@ -2179,18 +2134,19 @@ index 809322e..4a3b126 100644
                  label = {
                      Text(
 diff --git a/app/src/main/java/eu/kanade/presentation/manga/components/OutlineButtonWithArrow.kt b/app/src/main/java/eu/kanade/presentation/manga/components/OutlineButtonWithArrow.kt
-index a45583f..93808c6 100644
+index a45583f..c16d076 100644
 --- a/app/src/main/java/eu/kanade/presentation/manga/components/OutlineButtonWithArrow.kt
 +++ b/app/src/main/java/eu/kanade/presentation/manga/components/OutlineButtonWithArrow.kt
-@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.Spacer
+@@ -6,7 +6,7 @@ import androidx.compose.foundation.layout.Spacer
  import androidx.compose.foundation.layout.fillMaxWidth
  import androidx.compose.foundation.layout.padding
  import androidx.compose.foundation.layout.width
+-import androidx.compose.foundation.shape.RoundedCornerShape
 +import androidx.compose.foundation.shape.CircleShape
- import androidx.compose.foundation.shape.RoundedCornerShape
  import androidx.compose.material.icons.Icons
  import androidx.compose.material.icons.automirrored.filled.ArrowForward
-@@ -38,7 +39,7 @@ fun OutlinedButtonWithArrow(
+ import androidx.compose.material3.ButtonDefaults
+@@ -38,7 +38,7 @@ fun OutlinedButtonWithArrow(
                  vertical = MaterialTheme.padding.small,
              ),
          colors = ButtonDefaults.outlinedButtonColors(),
@@ -2200,117 +2156,177 @@ index a45583f..93808c6 100644
          Row(
              modifier = Modifier.fillMaxWidth(),
 diff --git a/app/src/main/java/eu/kanade/presentation/more/MoreScreen.kt b/app/src/main/java/eu/kanade/presentation/more/MoreScreen.kt
-index 6506e6d..89fea47 100644
+index 6506e6d..4077c45 100644
 --- a/app/src/main/java/eu/kanade/presentation/more/MoreScreen.kt
 +++ b/app/src/main/java/eu/kanade/presentation/more/MoreScreen.kt
-@@ -4,12 +4,18 @@ import androidx.compose.animation.graphics.res.animatedVectorResource
- import androidx.compose.animation.graphics.res.rememberAnimatedVectorPainter
+@@ -5,11 +5,14 @@ import androidx.compose.animation.graphics.res.rememberAnimatedVectorPainter
  import androidx.compose.animation.graphics.vector.AnimatedImageVector
  import androidx.compose.foundation.border
-+import androidx.compose.foundation.interaction.MutableInteractionSource
  import androidx.compose.foundation.layout.Arrangement
 +import androidx.compose.foundation.layout.Column
 +import androidx.compose.foundation.layout.ColumnScope
  import androidx.compose.foundation.layout.Row
-+import androidx.compose.foundation.layout.RowScope
  import androidx.compose.foundation.layout.Spacer
  import androidx.compose.foundation.layout.fillMaxWidth
-+import androidx.compose.foundation.layout.height
  import androidx.compose.foundation.layout.padding
  import androidx.compose.foundation.layout.width
 +import androidx.compose.foundation.shape.RoundedCornerShape
  import androidx.compose.material.icons.Icons
  import androidx.compose.material.icons.automirrored.outlined.HelpOutline
  import androidx.compose.material.icons.automirrored.outlined.Label
-@@ -32,13 +38,16 @@ import androidx.compose.runtime.Composable
- import androidx.compose.runtime.remember
- import androidx.compose.ui.Alignment
- import androidx.compose.ui.Modifier
-+import androidx.compose.ui.graphics.vector.ImageVector
- import androidx.compose.ui.platform.LocalContext
- import androidx.compose.ui.platform.LocalUriHandler
-+import androidx.compose.ui.text.style.TextAlign
- import androidx.compose.ui.tooling.preview.PreviewLightDark
- import androidx.compose.ui.unit.dp
- import eu.kanade.presentation.more.settings.widget.SwitchPreferenceWidget
- import eu.kanade.presentation.more.settings.widget.TextPreferenceWidget
- import eu.kanade.presentation.theme.TachiyomiPreviewTheme
-+import eu.kanade.presentation.util.pressScale
- import eu.kanade.tachiyomi.R
- import eu.kanade.tachiyomi.ui.more.DownloadQueueState
- import eu.kanade.tachiyomi.util.system.openInBrowser
-@@ -96,6 +105,7 @@ fun MoreScreen(
+@@ -23,7 +26,6 @@ import androidx.compose.material.icons.outlined.NewReleases
+ import androidx.compose.material.icons.outlined.QueryStats
+ import androidx.compose.material.icons.outlined.Settings
+ import androidx.compose.material.icons.outlined.Storage
+-import androidx.compose.material3.HorizontalDivider
+ import androidx.compose.material3.Icon
+ import androidx.compose.material3.MaterialTheme
+ import androidx.compose.material3.Surface
+@@ -96,147 +98,127 @@ fun MoreScreen(
                  LogoHeader()
              }
              item {
+-                SwitchPreferenceWidget(
+-                    title = stringResource(MR.strings.label_downloaded_only),
+-                    subtitle = stringResource(MR.strings.downloaded_only_summary),
+-                    icon = Icons.Outlined.CloudOff,
+-                    checked = downloadedOnly,
+-                    onCheckedChanged = onDownloadedOnlyChange,
+-                )
 +                MoreGroup {
-                 SwitchPreferenceWidget(
-                     title = stringResource(MR.strings.label_downloaded_only),
-                     subtitle = stringResource(MR.strings.downloaded_only_summary),
-@@ -103,8 +113,6 @@ fun MoreScreen(
-                     checked = downloadedOnly,
-                     onCheckedChanged = onDownloadedOnlyChange,
-                 )
--            }
--            item {
-                 SwitchPreferenceWidget(
-                     title = stringResource(MR.strings.pref_incognito_mode),
-                     subtitle = stringResource(MR.strings.pref_incognito_mode_summary),
-@@ -117,32 +125,43 @@ fun MoreScreen(
-                     checked = incognitoMode,
-                     onCheckedChanged = onIncognitoModeChange,
-                 )
++                    SwitchPreferenceWidget(
++                        title = stringResource(MR.strings.label_downloaded_only),
++                        subtitle = stringResource(MR.strings.downloaded_only_summary),
++                        icon = Icons.Outlined.CloudOff,
++                        checked = downloadedOnly,
++                        onCheckedChanged = onDownloadedOnlyChange,
++                    )
++                    SwitchPreferenceWidget(
++                        title = stringResource(MR.strings.pref_incognito_mode),
++                        subtitle = stringResource(MR.strings.pref_incognito_mode_summary),
++                        // KMK -->
++                        icon = rememberAnimatedVectorPainter(
++                            AnimatedImageVector.animatedVectorResource(R.drawable.anim_incognito),
++                            incognitoMode,
++                        ),
++                        // KMK <--
++                        checked = incognitoMode,
++                        onCheckedChanged = onIncognitoModeChange,
++                    )
 +                }
              }
-+            item {
-+                MoreGroup {
- 
+             item {
+-                SwitchPreferenceWidget(
+-                    title = stringResource(MR.strings.pref_incognito_mode),
+-                    subtitle = stringResource(MR.strings.pref_incognito_mode_summary),
+-                    // KMK -->
+-                    icon = rememberAnimatedVectorPainter(
+-                        AnimatedImageVector.animatedVectorResource(R.drawable.anim_incognito),
+-                        incognitoMode,
+-                    ),
+-                    // KMK <--
+-                    checked = incognitoMode,
+-                    onCheckedChanged = onIncognitoModeChange,
+-                )
+-            }
+-
 -            item { HorizontalDivider() }
 -
-+            TextPreferenceWidget(
-+                title = stringResource(MR.strings.categories),
-+                icon = Icons.AutoMirrored.Outlined.Label,
-+                onPreferenceClick = onClickCategories,
-+            )
-+            TextPreferenceWidget(
-+                title = stringResource(MR.strings.label_stats),
-+                icon = Icons.Outlined.QueryStats,
-+                onPreferenceClick = onClickStats,
-+            )
-+            TextPreferenceWidget(
-+                title = stringResource(MR.strings.label_data_storage),
-+                icon = Icons.Outlined.Storage,
-+                onPreferenceClick = onClickDataAndStorage,
-+            )
-             // SY -->
-             if (!showNavUpdates) {
+-            // SY -->
+-            if (!showNavUpdates) {
 -                item {
++                MoreGroup {
                      TextPreferenceWidget(
-                         title = stringResource(MR.strings.label_recent_updates),
-                         icon = Icons.Outlined.NewReleases,
-                         onPreferenceClick = onClickUpdates,
+-                        title = stringResource(MR.strings.label_recent_updates),
+-                        icon = Icons.Outlined.NewReleases,
+-                        onPreferenceClick = onClickUpdates,
++                        title = stringResource(MR.strings.categories),
++                        icon = Icons.AutoMirrored.Outlined.Label,
++                        onPreferenceClick = onClickCategories,
                      )
 -                }
-             }
-             if (!showNavHistory) {
+-            }
+-            if (!showNavHistory) {
 -                item {
                      TextPreferenceWidget(
-                         title = stringResource(MR.strings.label_recent_manga),
-                         icon = Icons.Outlined.History,
-                         onPreferenceClick = onClickHistory,
+-                        title = stringResource(MR.strings.label_recent_manga),
+-                        icon = Icons.Outlined.History,
+-                        onPreferenceClick = onClickHistory,
++                        title = stringResource(MR.strings.label_stats),
++                        icon = Icons.Outlined.QueryStats,
++                        onPreferenceClick = onClickStats,
                      )
 -                }
-             }
-             // SY <--
+-            }
+-            // SY <--
++                    TextPreferenceWidget(
++                        title = stringResource(MR.strings.label_data_storage),
++                        icon = Icons.Outlined.Storage,
++                        onPreferenceClick = onClickDataAndStorage,
++                    )
++                    // SY -->
++                    if (!showNavUpdates) {
++                        TextPreferenceWidget(
++                            title = stringResource(MR.strings.label_recent_updates),
++                            icon = Icons.Outlined.NewReleases,
++                            onPreferenceClick = onClickUpdates,
++                        )
++                    }
++                    if (!showNavHistory) {
++                        TextPreferenceWidget(
++                            title = stringResource(MR.strings.label_recent_manga),
++                            icon = Icons.Outlined.History,
++                            onPreferenceClick = onClickHistory,
++                        )
++                    }
++                    // SY <--
  
 -            item {
-                 val downloadQueueState = downloadQueueStateProvider()
-                 TextPreferenceWidget(
-                     title = stringResource(MR.strings.label_download_queue),
-@@ -170,73 +189,45 @@ fun MoreScreen(
-                     icon = Icons.Outlined.GetApp,
-                     onPreferenceClick = onClickDownloadQueue,
-                 )
+-                val downloadQueueState = downloadQueueStateProvider()
+-                TextPreferenceWidget(
+-                    title = stringResource(MR.strings.label_download_queue),
+-                    subtitle = when (downloadQueueState) {
+-                        DownloadQueueState.Stopped -> null
+-                        is DownloadQueueState.Paused -> {
+-                            val pending = downloadQueueState.pending
+-                            if (pending == 0) {
+-                                stringResource(MR.strings.paused)
+-                            } else {
+-                                "${stringResource(MR.strings.paused)} • ${
+-                                    pluralStringResource(
+-                                        MR.plurals.download_queue_summary,
+-                                        count = pending,
+-                                        pending,
+-                                    )
+-                                }"
++                    val downloadQueueState = downloadQueueStateProvider()
++                    TextPreferenceWidget(
++                        title = stringResource(MR.strings.label_download_queue),
++                        subtitle = when (downloadQueueState) {
++                            DownloadQueueState.Stopped -> null
++                            is DownloadQueueState.Paused -> {
++                                val pending = downloadQueueState.pending
++                                if (pending == 0) {
++                                    stringResource(MR.strings.paused)
++                                } else {
++                                    "${stringResource(MR.strings.paused)} • ${
++                                        pluralStringResource(
++                                            MR.plurals.download_queue_summary,
++                                            count = pending,
++                                            pending,
++                                        )
++                                    }"
++                                }
+                             }
+-                        }
+-                        is DownloadQueueState.Downloading -> {
+-                            val pending = downloadQueueState.pending
+-                            pluralStringResource(MR.plurals.download_queue_summary, count = pending, pending)
+-                        }
+-                    },
+-                    icon = Icons.Outlined.GetApp,
+-                    onPreferenceClick = onClickDownloadQueue,
+-                )
 -            }
 -            item {
 -                TextPreferenceWidget(
@@ -2326,15 +2342,15 @@ index 6506e6d..89fea47 100644
 -                    onPreferenceClick = onClickStats,
 -                )
 -            }
-             // KMK -->
+-            // KMK -->
 -            item {
-                 TextPreferenceWidget(
-                     title = stringResource(KMR.strings.option_label_library_update_errors),
-                     icon = Icons.Outlined.NewReleases,
-                     onPreferenceClick = onClickLibraryUpdateErrors,
-                 )
+-                TextPreferenceWidget(
+-                    title = stringResource(KMR.strings.option_label_library_update_errors),
+-                    icon = Icons.Outlined.NewReleases,
+-                    onPreferenceClick = onClickLibraryUpdateErrors,
+-                )
 -            }
-             // KMK <--
+-            // KMK <--
 -            item {
 -                TextPreferenceWidget(
 -                    title = stringResource(MR.strings.label_data_storage),
@@ -2342,51 +2358,87 @@ index 6506e6d..89fea47 100644
 -                    onPreferenceClick = onClickDataAndStorage,
 -                )
 -            }
-             // SY -->
-             // KMK -->
-             if (exhPreferences.isHentaiEnabled.get() || delegateSourcePreferences.delegateSources.get()) {
-                 // KMK <--
+-            // SY -->
+-            // KMK -->
+-            if (exhPreferences.isHentaiEnabled.get() || delegateSourcePreferences.delegateSources.get()) {
+-                // KMK <--
 -                item {
++                            is DownloadQueueState.Downloading -> {
++                                val pending = downloadQueueState.pending
++                                pluralStringResource(MR.plurals.download_queue_summary, count = pending, pending)
++                            }
++                        },
++                        icon = Icons.Outlined.GetApp,
++                        onPreferenceClick = onClickDownloadQueue,
++                    )
++                    // KMK -->
                      TextPreferenceWidget(
-                         title = stringResource(SYMR.strings.eh_batch_add),
-                         icon = Icons.AutoMirrored.Outlined.PlaylistAdd,
-                         onPreferenceClick = onClickBatchAdd,
+-                        title = stringResource(SYMR.strings.eh_batch_add),
+-                        icon = Icons.AutoMirrored.Outlined.PlaylistAdd,
+-                        onPreferenceClick = onClickBatchAdd,
++                        title = stringResource(KMR.strings.option_label_library_update_errors),
++                        icon = Icons.Outlined.NewReleases,
++                        onPreferenceClick = onClickLibraryUpdateErrors,
                      )
--                }
++                    // KMK <--
++                    // SY -->
++                    // KMK -->
++                    if (exhPreferences.isHentaiEnabled.get() || delegateSourcePreferences.delegateSources.get()) {
++                        // KMK <--
++                        TextPreferenceWidget(
++                            title = stringResource(SYMR.strings.eh_batch_add),
++                            icon = Icons.AutoMirrored.Outlined.PlaylistAdd,
++                            onPreferenceClick = onClickBatchAdd,
++                        )
++                    }
++                    // SY <--
+                 }
              }
-             // SY <--
+-            // SY <--
 -
 -            item { HorizontalDivider() }
 -
-+                }
-+            }
+-            item {
+-                TextPreferenceWidget(
+-                    title = stringResource(MR.strings.label_settings),
+-                    icon = Icons.Outlined.Settings,
+-                    onPreferenceClick = onClickSettings,
+-                )
+-            }
              item {
+-                TextPreferenceWidget(
+-                    title = stringResource(MR.strings.pref_category_about),
+-                    icon = Icons.Outlined.Info,
+-                    onPreferenceClick = onClickAbout,
+-                )
+-            }
+-            item {
+-                TextPreferenceWidget(
+-                    title = stringResource(MR.strings.label_help),
+-                    icon = Icons.AutoMirrored.Outlined.HelpOutline,
+-                    onPreferenceClick = { uriHandler.openUri(Constants.URL_HELP) },
+-                )
 +                MoreGroup {
-+
-                 TextPreferenceWidget(
-                     title = stringResource(MR.strings.label_settings),
-                     icon = Icons.Outlined.Settings,
-                     onPreferenceClick = onClickSettings,
-                 )
--            }
--            item {
-                 TextPreferenceWidget(
-                     title = stringResource(MR.strings.pref_category_about),
-                     icon = Icons.Outlined.Info,
-                     onPreferenceClick = onClickAbout,
-                 )
--            }
--            item {
-                 TextPreferenceWidget(
-                     title = stringResource(MR.strings.label_help),
-                     icon = Icons.AutoMirrored.Outlined.HelpOutline,
-                     onPreferenceClick = { uriHandler.openUri(Constants.URL_HELP) },
-                 )
++                    TextPreferenceWidget(
++                        title = stringResource(MR.strings.label_settings),
++                        icon = Icons.Outlined.Settings,
++                        onPreferenceClick = onClickSettings,
++                    )
++                    TextPreferenceWidget(
++                        title = stringResource(MR.strings.pref_category_about),
++                        icon = Icons.Outlined.Info,
++                        onPreferenceClick = onClickAbout,
++                    )
++                    TextPreferenceWidget(
++                        title = stringResource(MR.strings.label_help),
++                        icon = Icons.AutoMirrored.Outlined.HelpOutline,
++                        onPreferenceClick = { uriHandler.openUri(Constants.URL_HELP) },
++                    )
 +                }
              }
              // KMK -->
              item {
-@@ -247,6 +238,20 @@ fun MoreScreen(
+@@ -247,6 +229,20 @@ fun MoreScreen(
      }
  }
  
@@ -2408,7 +2460,7 @@ index 6506e6d..89fea47 100644
  @Composable
  fun Sponsor() {
 diff --git a/app/src/main/java/eu/kanade/presentation/more/settings/PreferenceScreen.kt b/app/src/main/java/eu/kanade/presentation/more/settings/PreferenceScreen.kt
-index e093873..d82d13a 100644
+index e093873..7348928 100644
 --- a/app/src/main/java/eu/kanade/presentation/more/settings/PreferenceScreen.kt
 +++ b/app/src/main/java/eu/kanade/presentation/more/settings/PreferenceScreen.kt
 @@ -4,8 +4,11 @@ import androidx.compose.foundation.layout.Column
@@ -2424,17 +2476,6 @@ index e093873..d82d13a 100644
  import androidx.compose.runtime.Composable
  import androidx.compose.runtime.LaunchedEffect
  import androidx.compose.ui.Modifier
-@@ -13,9 +16,9 @@ import androidx.compose.ui.unit.dp
- import androidx.compose.ui.util.fastForEachIndexed
- import eu.kanade.presentation.more.settings.screen.SearchableSettings
- import eu.kanade.presentation.more.settings.widget.PreferenceGroupHeader
-+import kotlin.time.Duration.Companion.seconds
- import kotlinx.coroutines.delay
- import tachiyomi.presentation.core.components.ScrollbarLazyColumn
--import kotlin.time.Duration.Companion.seconds
- 
- /**
-  * Preference Screen composable which contains a list of [Preference] items
 @@ -57,11 +60,21 @@ fun PreferenceScreen(
                              PreferenceGroupHeader(title = preference.title)
                          }
@@ -2463,154 +2504,96 @@ index e093873..d82d13a 100644
                      item {
                          if (i < items.lastIndex) {
 diff --git a/app/src/main/java/eu/kanade/presentation/more/settings/screen/SettingsMainScreen.kt b/app/src/main/java/eu/kanade/presentation/more/settings/screen/SettingsMainScreen.kt
-index 81171fb..556ff9c 100644
+index 81171fb..9fb2eb4 100644
 --- a/app/src/main/java/eu/kanade/presentation/more/settings/screen/SettingsMainScreen.kt
 +++ b/app/src/main/java/eu/kanade/presentation/more/settings/screen/SettingsMainScreen.kt
-@@ -35,6 +35,7 @@ import androidx.compose.ui.graphics.toArgb
- import androidx.compose.ui.graphics.vector.ImageVector
- import androidx.compose.ui.unit.dp
- import androidx.core.graphics.ColorUtils
-+import cafe.adriel.voyager.core.screen.Screen as VoyagerScreen
- import cafe.adriel.voyager.navigator.LocalNavigator
- import cafe.adriel.voyager.navigator.Navigator
- import cafe.adriel.voyager.navigator.currentOrThrow
-@@ -54,7 +55,6 @@ import tachiyomi.i18n.kmk.KMR
+@@ -52,6 +52,7 @@ import kotlinx.collections.immutable.persistentListOf
+ import tachiyomi.i18n.MR
+ import tachiyomi.i18n.kmk.KMR
  import tachiyomi.i18n.sy.SYMR
++import tachiyomi.presentation.core.components.expressiveCard
  import tachiyomi.presentation.core.components.material.Scaffold
  import tachiyomi.presentation.core.i18n.stringResource
--import cafe.adriel.voyager.core.screen.Screen as VoyagerScreen
- 
- object SettingsMainScreen : Screen() {
-     @Suppress("unused")
-@@ -157,7 +157,11 @@ object SettingsMainScreen : Screen() {
+ import cafe.adriel.voyager.core.screen.Screen as VoyagerScreen
+@@ -157,7 +158,9 @@ object SettingsMainScreen : Screen() {
                          }
                          CompositionLocalProvider(LocalContentColor provides contentColor) {
                              TextPreferenceWidget(
 -                                modifier = modifier,
 +                                modifier = Modifier
-+                                    .padding(horizontal = 12.dp, vertical = 2.dp)
-+                                    .clip(RoundedCornerShape(16.dp))
-+                                    .background(MaterialTheme.colorScheme.surfaceContainer)
++                                    .expressiveCard()
 +                                    .then(modifier),
                                  title = stringResource(item.titleRes),
                                  subtitle = item.formatSubtitle(),
                                  icon = item.icon,
 diff --git a/app/src/main/java/eu/kanade/presentation/more/settings/screen/about/AboutScreen.kt b/app/src/main/java/eu/kanade/presentation/more/settings/screen/about/AboutScreen.kt
-index 50b6956..b3ee0c3 100644
+index 50b6956..a67dbbd 100644
 --- a/app/src/main/java/eu/kanade/presentation/more/settings/screen/about/AboutScreen.kt
 +++ b/app/src/main/java/eu/kanade/presentation/more/settings/screen/about/AboutScreen.kt
-@@ -2,14 +2,17 @@ package eu.kanade.presentation.more.settings.screen.about
- 
- import android.content.Context
- import androidx.compose.animation.AnimatedVisibility
-+import androidx.compose.foundation.background
- import androidx.compose.foundation.layout.Arrangement
- import androidx.compose.foundation.layout.Row
- import androidx.compose.foundation.layout.fillMaxWidth
- import androidx.compose.foundation.layout.padding
- import androidx.compose.foundation.layout.size
-+import androidx.compose.foundation.shape.RoundedCornerShape
- import androidx.compose.material.icons.Icons
- import androidx.compose.material.icons.outlined.Public
- import androidx.compose.material3.CircularProgressIndicator
-+import androidx.compose.material3.MaterialTheme
- import androidx.compose.runtime.Composable
- import androidx.compose.runtime.getValue
- import androidx.compose.runtime.mutableStateOf
-@@ -17,6 +20,7 @@ import androidx.compose.runtime.remember
- import androidx.compose.runtime.rememberCoroutineScope
- import androidx.compose.runtime.setValue
- import androidx.compose.ui.Modifier
-+import androidx.compose.ui.draw.clip
- import androidx.compose.ui.platform.LocalContext
- import androidx.compose.ui.platform.LocalUriHandler
- import androidx.compose.ui.unit.dp
-@@ -42,6 +46,9 @@ import eu.kanade.tachiyomi.util.system.isPreviewBuildType
- import eu.kanade.tachiyomi.util.system.isReleaseBuildType
- import eu.kanade.tachiyomi.util.system.toast
- import eu.kanade.tachiyomi.util.system.updaterEnabled
-+import java.time.Instant
-+import java.time.LocalDateTime
-+import java.time.ZoneId
- import kotlinx.coroutines.launch
- import logcat.LogPriority
- import tachiyomi.core.common.util.lang.withIOContext
-@@ -59,9 +66,6 @@ import tachiyomi.presentation.core.icons.Discord
- import tachiyomi.presentation.core.icons.Github
- import uy.kohesive.injekt.Injekt
- import uy.kohesive.injekt.api.get
--import java.time.Instant
--import java.time.LocalDateTime
--import java.time.ZoneId
- 
- class AboutScreen : Screen() {
- 
-@@ -97,6 +101,7 @@ class AboutScreen : Screen() {
+@@ -52,6 +52,7 @@ import tachiyomi.i18n.MR
+ import tachiyomi.i18n.kmk.KMR
+ import tachiyomi.presentation.core.components.LinkIcon
+ import tachiyomi.presentation.core.components.ScrollbarLazyColumn
++import tachiyomi.presentation.core.components.expressiveCard
+ import tachiyomi.presentation.core.components.material.Scaffold
+ import tachiyomi.presentation.core.i18n.stringResource
+ import tachiyomi.presentation.core.icons.CustomIcons
+@@ -97,6 +98,7 @@ class AboutScreen : Screen() {
  
                  item {
                      TextPreferenceWidget(
-+                        modifier = Modifier.aboutCard(),
++                        modifier = Modifier.expressiveCard(),
                          title = stringResource(MR.strings.version),
                          subtitle = getVersionName(withBuildDate = true),
                          onPreferenceClick = {
-@@ -109,6 +114,7 @@ class AboutScreen : Screen() {
+@@ -109,6 +111,7 @@ class AboutScreen : Screen() {
                  if (updaterEnabled) {
                      item {
                          TextPreferenceWidget(
-+                            modifier = Modifier.aboutCard(),
++                            modifier = Modifier.expressiveCard(),
                              title = stringResource(MR.strings.check_for_updates),
                              widget = {
                                  AnimatedVisibility(visible = isCheckingUpdates) {
-@@ -148,6 +154,7 @@ class AboutScreen : Screen() {
+@@ -148,6 +151,7 @@ class AboutScreen : Screen() {
                  // KMK -->
                  item {
                      TextPreferenceWidget(
-+                        modifier = Modifier.aboutCard(),
++                        modifier = Modifier.expressiveCard(),
                          title = stringResource(MR.strings.whats_new),
                          widget = {
                              AnimatedVisibility(visible = isCheckingWhatsNew) {
-@@ -186,6 +193,7 @@ class AboutScreen : Screen() {
+@@ -186,6 +190,7 @@ class AboutScreen : Screen() {
                  if (isReleaseBuildType || isDebugBuildType) {
                      item {
                          TextPreferenceWidget(
-+                            modifier = Modifier.aboutCard(),
++                            modifier = Modifier.expressiveCard(),
                              title = stringResource(KMR.strings.whats_coming),
                              widget = {
                                  AnimatedVisibility(visible = isCheckingWhatsComing) {
-@@ -226,6 +234,7 @@ class AboutScreen : Screen() {
+@@ -226,6 +231,7 @@ class AboutScreen : Screen() {
  
                  item {
                      TextPreferenceWidget(
-+                        modifier = Modifier.aboutCard(),
++                        modifier = Modifier.expressiveCard(),
                          title = stringResource(MR.strings.help_translate),
                          onPreferenceClick = {
                              uriHandler.openUri(
-@@ -237,6 +246,7 @@ class AboutScreen : Screen() {
+@@ -237,6 +243,7 @@ class AboutScreen : Screen() {
  
                  item {
                      TextPreferenceWidget(
-+                        modifier = Modifier.aboutCard(),
++                        modifier = Modifier.expressiveCard(),
                          title = stringResource(MR.strings.licenses),
                          onPreferenceClick = { navigator.push(OpenSourceLicensesScreen()) },
                      )
-@@ -244,6 +254,7 @@ class AboutScreen : Screen() {
+@@ -244,6 +251,7 @@ class AboutScreen : Screen() {
  
                  item {
                      TextPreferenceWidget(
-+                        modifier = Modifier.aboutCard(),
++                        modifier = Modifier.expressiveCard(),
                          title = stringResource(MR.strings.privacy_policy),
                          onPreferenceClick = { uriHandler.openUri("https://komikku-app.github.io/privacy/") },
                      )
-@@ -415,3 +426,9 @@ class AboutScreen : Screen() {
-         }
-     }
- }
-+
-+@Composable
-+private fun Modifier.aboutCard(): Modifier = this
-+    .padding(horizontal = 12.dp, vertical = 2.dp)
-+    .clip(RoundedCornerShape(16.dp))
-+    .background(MaterialTheme.colorScheme.surfaceContainer)
 diff --git a/app/src/main/java/eu/kanade/presentation/more/settings/widget/TextPreferenceWidget.kt b/app/src/main/java/eu/kanade/presentation/more/settings/widget/TextPreferenceWidget.kt
 index f4ccb22..7e4f11c 100644
 --- a/app/src/main/java/eu/kanade/presentation/more/settings/widget/TextPreferenceWidget.kt
@@ -2777,10 +2760,17 @@ index 846956d..324b97e 100644
      )
  }
 diff --git a/app/src/main/java/eu/kanade/presentation/updates/UpdatesScreen.kt b/app/src/main/java/eu/kanade/presentation/updates/UpdatesScreen.kt
-index 03e8cdf..82e140c 100644
+index 03e8cdf..633e9f9 100644
 --- a/app/src/main/java/eu/kanade/presentation/updates/UpdatesScreen.kt
 +++ b/app/src/main/java/eu/kanade/presentation/updates/UpdatesScreen.kt
-@@ -11,7 +11,6 @@ import androidx.compose.material.icons.outlined.Refresh
+@@ -4,14 +4,12 @@ import androidx.activity.compose.BackHandler
+ import androidx.compose.foundation.layout.fillMaxWidth
+ import androidx.compose.foundation.layout.padding
+ import androidx.compose.material.icons.Icons
+-import androidx.compose.material.icons.outlined.CalendarMonth
+ import androidx.compose.material.icons.outlined.FilterList
+ import androidx.compose.material.icons.outlined.FlipToBack
+ import androidx.compose.material.icons.outlined.Refresh
  import androidx.compose.material.icons.outlined.SelectAll
  import androidx.compose.material3.LocalContentColor
  import androidx.compose.material3.MaterialTheme
@@ -2788,16 +2778,7 @@ index 03e8cdf..82e140c 100644
  import androidx.compose.material3.SnackbarHostState
  import androidx.compose.material3.TopAppBarScrollBehavior
  import androidx.compose.runtime.Composable
-@@ -30,6 +29,8 @@ import eu.kanade.presentation.manga.components.MangaBottomActionMenu
- import eu.kanade.tachiyomi.data.download.model.Download
- import eu.kanade.tachiyomi.ui.updates.UpdatesItem
- import eu.kanade.tachiyomi.ui.updates.UpdatesScreenModel
-+import java.time.LocalDate
-+import kotlin.time.Duration.Companion.seconds
- import kotlinx.collections.immutable.persistentListOf
- import kotlinx.coroutines.delay
- import kotlinx.coroutines.launch
-@@ -38,12 +39,11 @@ import tachiyomi.i18n.MR
+@@ -38,6 +36,7 @@ import tachiyomi.i18n.MR
  import tachiyomi.presentation.core.components.FastScrollLazyColumn
  import tachiyomi.presentation.core.components.material.PullRefresh
  import tachiyomi.presentation.core.components.material.Scaffold
@@ -2805,13 +2786,7 @@ index 03e8cdf..82e140c 100644
  import tachiyomi.presentation.core.i18n.stringResource
  import tachiyomi.presentation.core.screens.EmptyScreen
  import tachiyomi.presentation.core.screens.LoadingScreen
- import tachiyomi.presentation.core.theme.active
--import java.time.LocalDate
--import kotlin.time.Duration.Companion.seconds
- 
- @Composable
- fun UpdateScreen(
-@@ -192,11 +192,6 @@ private fun UpdatesAppBar(
+@@ -192,11 +191,6 @@ private fun UpdatesAppBar(
                          iconTint = if (hasFilters) MaterialTheme.colorScheme.active else LocalContentColor.current,
                          onClick = onFilterClicked,
                      ),
@@ -2824,7 +2799,7 @@ index 03e8cdf..82e140c 100644
                          title = stringResource(MR.strings.action_update_library),
                          icon = Icons.Outlined.Refresh,
 diff --git a/app/src/main/java/eu/kanade/presentation/updates/UpdatesUiItem.kt b/app/src/main/java/eu/kanade/presentation/updates/UpdatesUiItem.kt
-index 44bd792..55e17be 100644
+index 44bd792..e4a0012 100644
 --- a/app/src/main/java/eu/kanade/presentation/updates/UpdatesUiItem.kt
 +++ b/app/src/main/java/eu/kanade/presentation/updates/UpdatesUiItem.kt
 @@ -8,7 +8,9 @@ import androidx.compose.animation.graphics.res.animatedVectorResource
@@ -2855,15 +2830,21 @@ index 44bd792..55e17be 100644
  import androidx.compose.material3.Text
  import androidx.compose.runtime.Composable
  import androidx.compose.runtime.MutableFloatState
-@@ -37,6 +43,7 @@ import androidx.compose.runtime.remember
+@@ -37,12 +43,11 @@ import androidx.compose.runtime.remember
  import androidx.compose.runtime.setValue
  import androidx.compose.ui.Alignment
  import androidx.compose.ui.Modifier
+-import androidx.compose.ui.draw.clipToBounds
 +import androidx.compose.ui.draw.clip
- import androidx.compose.ui.draw.clipToBounds
  import androidx.compose.ui.graphics.Color
  import androidx.compose.ui.hapticfeedback.HapticFeedbackType
-@@ -80,10 +87,27 @@ internal fun LazyListScope.updatesLastUpdatedItem(
+ import androidx.compose.ui.platform.LocalDensity
+ import androidx.compose.ui.platform.LocalHapticFeedback
+-import androidx.compose.ui.text.font.FontStyle
+ import androidx.compose.ui.text.style.TextOverflow
+ import androidx.compose.ui.unit.dp
+ import eu.kanade.presentation.manga.components.ChapterDownloadAction
+@@ -80,10 +85,27 @@ internal fun LazyListScope.updatesLastUpdatedItem(
                  .animateItemFastScroll()
                  .padding(horizontal = MaterialTheme.padding.medium, vertical = MaterialTheme.padding.small),
          ) {
@@ -2895,7 +2876,7 @@ index 44bd792..55e17be 100644
          }
      }
  }
-@@ -273,7 +297,9 @@ private fun UpdatesUiItem(
+@@ -273,7 +295,9 @@ private fun UpdatesUiItem(
      }
  
      SwipeableActionsBox(
@@ -2906,7 +2887,7 @@ index 44bd792..55e17be 100644
          startActions = listOfNotNull(swipeStart),
          endActions = listOfNotNull(swipeEnd),
          swipeThreshold = swipeActionThreshold,
-@@ -282,6 +308,7 @@ private fun UpdatesUiItem(
+@@ -282,6 +306,7 @@ private fun UpdatesUiItem(
          // KMK <--
          Row(
              modifier = Modifier
@@ -2914,7 +2895,7 @@ index 44bd792..55e17be 100644
                  .selectedBackground(selected)
                  .combinedClickable(
                      onClick = onClick,
-@@ -290,11 +317,9 @@ private fun UpdatesUiItem(
+@@ -290,11 +315,9 @@ private fun UpdatesUiItem(
                          onLongClick()
                      },
                  )
@@ -2929,40 +2910,25 @@ index 44bd792..55e17be 100644
                  ),
              verticalAlignment = Alignment.CenterVertically,
 diff --git a/app/src/main/java/eu/kanade/presentation/util/Navigator.kt b/app/src/main/java/eu/kanade/presentation/util/Navigator.kt
-index 8c17e50..7646fe8 100644
+index 8c17e50..a252e54 100644
 --- a/app/src/main/java/eu/kanade/presentation/util/Navigator.kt
 +++ b/app/src/main/java/eu/kanade/presentation/util/Navigator.kt
-@@ -4,10 +4,29 @@ import androidx.activity.compose.BackHandler
+@@ -4,7 +4,14 @@ import androidx.activity.compose.BackHandler
  import androidx.compose.animation.AnimatedContent
  import androidx.compose.animation.AnimatedContentTransitionScope
  import androidx.compose.animation.ContentTransform
 +import androidx.compose.animation.ExperimentalSharedTransitionApi
 +import androidx.compose.animation.SharedTransitionLayout
-+import androidx.compose.animation.core.CubicBezierEasing
 +import androidx.compose.animation.core.tween
 +import androidx.compose.animation.fadeIn
 +import androidx.compose.animation.fadeOut
-+import androidx.compose.animation.scaleIn
-+import androidx.compose.animation.scaleOut
 +import androidx.compose.animation.togetherWith
-+import androidx.compose.foundation.gestures.awaitEachGesture
-+import androidx.compose.foundation.gestures.awaitFirstDown
  import androidx.compose.runtime.Composable
 +import androidx.compose.runtime.CompositionLocalProvider
  import androidx.compose.runtime.ProvidableCompositionLocal
-+import androidx.compose.runtime.remember
  import androidx.compose.runtime.staticCompositionLocalOf
  import androidx.compose.ui.Modifier
-+import androidx.compose.ui.geometry.Offset
-+import androidx.compose.ui.graphics.TransformOrigin
-+import androidx.compose.ui.input.pointer.PointerEventPass
-+import androidx.compose.ui.input.pointer.pointerInput
-+import androidx.compose.ui.layout.onSizeChanged
-+import androidx.compose.ui.unit.IntSize
- import cafe.adriel.voyager.core.model.ScreenModel
- import cafe.adriel.voyager.core.model.ScreenModelStore
- import cafe.adriel.voyager.core.screen.Screen
-@@ -16,6 +35,7 @@ import cafe.adriel.voyager.core.screen.uniqueScreenKey
+@@ -16,6 +23,7 @@ import cafe.adriel.voyager.core.screen.uniqueScreenKey
  import cafe.adriel.voyager.core.stack.StackEvent
  import cafe.adriel.voyager.navigator.Navigator
  import cafe.adriel.voyager.transitions.ScreenTransitionContent
@@ -2970,7 +2936,16 @@ index 8c17e50..7646fe8 100644
  import kotlinx.coroutines.CoroutineName
  import kotlinx.coroutines.CoroutineScope
  import kotlinx.coroutines.Dispatchers
-@@ -60,22 +80,31 @@ interface AssistContentScreen {
+@@ -36,7 +44,7 @@ interface Tab : cafe.adriel.voyager.navigator.tab.Tab {
+     // SY -->
+     @Composable
+     fun isEnabled(): Boolean = true
+-    // SY <--
++        // SY <--
+ }
+ 
+ abstract class Screen : Screen {
+@@ -60,22 +68,31 @@ interface AssistContentScreen {
      fun onProvideAssistUrl(): String?
  }
  
@@ -3011,7 +2986,7 @@ index 8c17e50..7646fe8 100644
  }
  
  @Composable
-@@ -103,8 +132,11 @@ fun ScreenTransition(
+@@ -103,8 +120,11 @@ fun ScreenTransition(
          contentKey = { it.key },
          // KMK <--
      ) { screen ->
@@ -3159,49 +3134,36 @@ index a29c3c4..bb52cca 100644
  import tachiyomi.presentation.core.i18n.stringResource
  import tachiyomi.presentation.core.screens.LoadingScreen
 diff --git a/app/src/main/java/eu/kanade/tachiyomi/ui/home/HomeScreen.kt b/app/src/main/java/eu/kanade/tachiyomi/ui/home/HomeScreen.kt
-index 353c21e..e0095fa 100644
+index 353c21e..40d12a9 100644
 --- a/app/src/main/java/eu/kanade/tachiyomi/ui/home/HomeScreen.kt
 +++ b/app/src/main/java/eu/kanade/tachiyomi/ui/home/HomeScreen.kt
-@@ -3,20 +3,46 @@ package eu.kanade.tachiyomi.ui.home
+@@ -3,20 +3,33 @@ package eu.kanade.tachiyomi.ui.home
  import androidx.activity.compose.BackHandler
  import androidx.compose.animation.AnimatedContent
  import androidx.compose.animation.AnimatedVisibility
-+import androidx.compose.animation.animateColorAsState
-+import androidx.compose.animation.core.Animatable
 +import androidx.compose.animation.core.CubicBezierEasing
 +import androidx.compose.animation.core.FastOutLinearInEasing
 +import androidx.compose.animation.core.LinearOutSlowInEasing
-+import androidx.compose.animation.core.spring
 +import androidx.compose.animation.core.tween
-+import androidx.compose.animation.expandHorizontally
  import androidx.compose.animation.expandVertically
 +import androidx.compose.animation.fadeIn
 +import androidx.compose.animation.fadeOut
 +import androidx.compose.animation.scaleIn
 +import androidx.compose.animation.scaleOut
-+import androidx.compose.animation.shrinkHorizontally
  import androidx.compose.animation.shrinkVertically
 +import androidx.compose.animation.slideInHorizontally
 +import androidx.compose.animation.slideOutHorizontally
  import androidx.compose.animation.togetherWith
-+import androidx.compose.foundation.BorderStroke
-+import androidx.compose.foundation.background
-+import androidx.compose.foundation.layout.Arrangement
  import androidx.compose.foundation.layout.Box
 -import androidx.compose.foundation.layout.RowScope
-+import androidx.compose.foundation.layout.Row
  import androidx.compose.foundation.layout.WindowInsets
  import androidx.compose.foundation.layout.consumeWindowInsets
-+import androidx.compose.foundation.layout.fillMaxWidth
-+import androidx.compose.foundation.layout.height
 +import androidx.compose.foundation.layout.navigationBarsPadding
  import androidx.compose.foundation.layout.padding
-+import androidx.compose.foundation.selection.selectable
 +import androidx.compose.foundation.shape.CircleShape
  import androidx.compose.material3.Badge
  import androidx.compose.material3.BadgedBox
  import androidx.compose.material3.Icon
-+import androidx.compose.material3.LocalContentColor
  import androidx.compose.material3.MaterialTheme
 -import androidx.compose.material3.NavigationBarItem
  import androidx.compose.material3.NavigationRailItem
@@ -3211,17 +3173,12 @@ index 353c21e..e0095fa 100644
  import androidx.compose.material3.Text
  import androidx.compose.runtime.Composable
  import androidx.compose.runtime.CompositionLocalProvider
-@@ -25,10 +51,17 @@ import androidx.compose.runtime.getValue
- import androidx.compose.runtime.produceState
+@@ -26,9 +39,12 @@ import androidx.compose.runtime.produceState
  import androidx.compose.runtime.remember
  import androidx.compose.runtime.rememberCoroutineScope
-+import androidx.compose.ui.Alignment
  import androidx.compose.ui.Modifier
-+import androidx.compose.ui.draw.clip
 +import androidx.compose.ui.graphics.Color
-+import androidx.compose.ui.graphics.graphicsLayer
 +import androidx.compose.ui.platform.LocalDensity
-+import androidx.compose.ui.semantics.Role
  import androidx.compose.ui.semantics.contentDescription
  import androidx.compose.ui.semantics.semantics
  import androidx.compose.ui.text.style.TextOverflow
@@ -3229,15 +3186,19 @@ index 353c21e..e0095fa 100644
  import androidx.compose.ui.util.fastFilter
  import androidx.compose.ui.util.fastForEach
  import cafe.adriel.voyager.navigator.LocalNavigator
-@@ -58,7 +91,6 @@ import soup.compose.material.motion.animation.materialFadeThroughIn
- import soup.compose.material.motion.animation.materialFadeThroughOut
+@@ -54,11 +70,8 @@ import kotlinx.coroutines.flow.collectLatest
+ import kotlinx.coroutines.flow.combine
+ import kotlinx.coroutines.flow.receiveAsFlow
+ import kotlinx.coroutines.launch
+-import soup.compose.material.motion.animation.materialFadeThroughIn
+-import soup.compose.material.motion.animation.materialFadeThroughOut
  import tachiyomi.domain.library.service.LibraryPreferences
  import tachiyomi.i18n.MR
 -import tachiyomi.presentation.core.components.material.NavigationBar
  import tachiyomi.presentation.core.components.material.NavigationRail
  import tachiyomi.presentation.core.components.material.Scaffold
  import tachiyomi.presentation.core.i18n.pluralStringResource
-@@ -66,6 +98,11 @@ import uy.kohesive.injekt.Injekt
+@@ -66,6 +79,11 @@ import uy.kohesive.injekt.Injekt
  import uy.kohesive.injekt.api.get
  
  object HomeScreen : Screen() {
@@ -3249,7 +3210,7 @@ index 353c21e..e0095fa 100644
      @Suppress("unused")
      private fun readResolve(): Any = HomeScreen
  
-@@ -73,9 +110,6 @@ object HomeScreen : Screen() {
+@@ -73,9 +91,6 @@ object HomeScreen : Screen() {
      private val openTabEvent = Channel<Tab>()
      private val showBottomNavEvent = Channel<Boolean>()
  
@@ -3259,7 +3220,7 @@ index 353c21e..e0095fa 100644
      @Suppress("ConstPropertyName")
      private const val TabNavigatorKey = "HomeTabs"
  
-@@ -128,14 +162,27 @@ object HomeScreen : Screen() {
+@@ -128,14 +143,27 @@ object HomeScreen : Screen() {
                                  enter = expandVertically(),
                                  exit = shrinkVertically(),
                              ) {
@@ -3289,13 +3250,13 @@ index 353c21e..e0095fa 100644
 +                                            .fastFilter { it.isEnabled() }
 +                                            // SY <--
 +                                            .fastForEach {
-+                                                NavigationBarItem(it, false)
++                                                NavigationBarItem(it)
 +                                            }
 +                                    }
                                  }
                              }
                          }
-@@ -147,11 +194,25 @@ object HomeScreen : Screen() {
+@@ -147,11 +175,25 @@ object HomeScreen : Screen() {
                              .padding(contentPadding)
                              .consumeWindowInsets(contentPadding),
                      ) {
@@ -3323,7 +3284,7 @@ index 353c21e..e0095fa 100644
                              },
                              label = "tabContent",
                              contentKey = { it.key },
-@@ -211,7 +272,7 @@ object HomeScreen : Screen() {
+@@ -211,17 +253,16 @@ object HomeScreen : Screen() {
      }
  
      @Composable
@@ -3331,8 +3292,10 @@ index 353c21e..e0095fa 100644
 +    private fun NavigationBarItem(
          tab: eu.kanade.presentation.util.Tab,
          // SY -->
-         alwaysShowLabel: Boolean,
-@@ -221,7 +282,7 @@ object HomeScreen : Screen() {
+-        alwaysShowLabel: Boolean,
+         // SY <--
+     ) {
+         val tabNavigator = LocalTabNavigator.current
          val navigator = LocalNavigator.currentOrThrow
          val scope = rememberCoroutineScope()
          val selected = tabNavigator.current::class == tab::class
@@ -3341,7 +3304,7 @@ index 353c21e..e0095fa 100644
              selected = selected,
              onClick = {
                  if (!selected) {
-@@ -231,15 +292,8 @@ object HomeScreen : Screen() {
+@@ -231,15 +272,8 @@ object HomeScreen : Screen() {
                  }
              },
              icon = { NavigationIconItem(tab) },
@@ -3387,7 +3350,7 @@ index 6eaf548..e95223c 100644
              .takeIf { it != -1 } ?: activeCategoryIndex
              // KMK <--
 diff --git a/app/src/main/java/eu/kanade/tachiyomi/ui/library/LibraryTab.kt b/app/src/main/java/eu/kanade/tachiyomi/ui/library/LibraryTab.kt
-index f1ed6b0..0334c54 100644
+index f1ed6b0..2756903 100644
 --- a/app/src/main/java/eu/kanade/tachiyomi/ui/library/LibraryTab.kt
 +++ b/app/src/main/java/eu/kanade/tachiyomi/ui/library/LibraryTab.kt
 @@ -7,7 +7,6 @@ import androidx.compose.animation.graphics.vector.AnimatedImageVector
@@ -3406,7 +3369,11 @@ index f1ed6b0..0334c54 100644
  import tachiyomi.presentation.core.i18n.stringResource
  import tachiyomi.presentation.core.screens.EmptyScreen
  import tachiyomi.presentation.core.screens.EmptyScreenAction
-@@ -343,6 +343,7 @@ data object LibraryTab : Tab {
+@@ -339,10 +339,10 @@ data object LibraryTab : Tab {
+                         onGlobalSearchClicked = {
+                             navigator.push(GlobalSearchScreen(screenModel.state.value.searchQuery ?: ""))
+                         },
+-                        getItemCountForCategory = { state.getItemCountForCategory(it) },
                          getDisplayMode = { screenModel.getDisplayMode() },
                          getColumnsForOrientation = { screenModel.getColumnsForOrientation(it) },
                          getItemsForCategory = { state.getItemsForCategory(it) },
@@ -3455,7 +3422,7 @@ index 658823b..477f8c5 100644
  import tachiyomi.presentation.core.screens.LoadingScreen
  
 diff --git a/app/src/main/java/exh/recs/BrowseRecommendsScreen.kt b/app/src/main/java/exh/recs/BrowseRecommendsScreen.kt
-index 2d91fd2..be58f51 100644
+index 2d91fd2..7edb7c1 100644
 --- a/app/src/main/java/exh/recs/BrowseRecommendsScreen.kt
 +++ b/app/src/main/java/exh/recs/BrowseRecommendsScreen.kt
 @@ -1,7 +1,6 @@
@@ -3466,20 +3433,14 @@ index 2d91fd2..be58f51 100644
  import androidx.compose.material3.SnackbarHostState
  import androidx.compose.runtime.Composable
  import androidx.compose.runtime.collectAsState
-@@ -24,11 +23,12 @@ import eu.kanade.tachiyomi.ui.browse.source.SourcesScreen
- import eu.kanade.tachiyomi.ui.manga.MangaScreen
- import eu.kanade.tachiyomi.ui.webview.WebViewActivity
- import exh.recs.batch.RankedSearchResults
-+import java.io.Serializable
+@@ -27,6 +26,7 @@ import exh.recs.batch.RankedSearchResults
  import mihon.presentation.core.util.collectAsLazyPagingItems
  import tachiyomi.domain.manga.model.Manga
  import tachiyomi.presentation.core.components.material.Scaffold
 +import tachiyomi.presentation.core.components.material.SnackbarHost
  import tachiyomi.presentation.core.screens.LoadingScreen
--import java.io.Serializable
+ import java.io.Serializable
  
- class BrowseRecommendsScreen(
-     private val args: Args,
 diff --git a/i18n-kmk/src/commonMain/moko-resources/base/strings.xml b/i18n-kmk/src/commonMain/moko-resources/base/strings.xml
 index ab4b7fa..89f743e 100644
 --- a/i18n-kmk/src/commonMain/moko-resources/base/strings.xml
@@ -3535,11 +3496,34 @@ index 1a34d7a..c09ef4a 100644
      )
  }
  
+diff --git a/presentation-core/src/main/java/tachiyomi/presentation/core/components/ExpressiveCard.kt b/presentation-core/src/main/java/tachiyomi/presentation/core/components/ExpressiveCard.kt
+new file mode 100644
+index 0000000..642fab3
+--- /dev/null
++++ b/presentation-core/src/main/java/tachiyomi/presentation/core/components/ExpressiveCard.kt
+@@ -0,0 +1,17 @@
++package tachiyomi.presentation.core.components
++
++import androidx.compose.foundation.background
++import androidx.compose.foundation.layout.padding
++import androidx.compose.foundation.shape.RoundedCornerShape
++import androidx.compose.material3.MaterialTheme
++import androidx.compose.runtime.Composable
++import androidx.compose.ui.Modifier
++import androidx.compose.ui.draw.clip
++import androidx.compose.ui.unit.dp
++
++/** Rounded tonal card used by every list row */
++@Composable
++fun Modifier.expressiveCard(): Modifier = this
++    .padding(horizontal = 12.dp, vertical = 2.dp)
++    .clip(RoundedCornerShape(16.dp))
++    .background(MaterialTheme.colorScheme.surfaceContainer)
 diff --git a/presentation-core/src/main/java/tachiyomi/presentation/core/components/SettingsItems.kt b/presentation-core/src/main/java/tachiyomi/presentation/core/components/SettingsItems.kt
-index 3e5da10..5a64f74 100644
+index 3e5da10..faf0e71 100644
 --- a/presentation-core/src/main/java/tachiyomi/presentation/core/components/SettingsItems.kt
 +++ b/presentation-core/src/main/java/tachiyomi/presentation/core/components/SettingsItems.kt
-@@ -1,8 +1,10 @@
+@@ -1,41 +1,50 @@
  package tachiyomi.presentation.core.components
  
 +import androidx.compose.foundation.background
@@ -3550,9 +3534,9 @@ index 3e5da10..5a64f74 100644
  import androidx.compose.foundation.layout.Column
  import androidx.compose.foundation.layout.FlowRow
  import androidx.compose.foundation.layout.FlowRowScope
-@@ -10,17 +12,26 @@ import androidx.compose.foundation.layout.Row
+ import androidx.compose.foundation.layout.Row
  import androidx.compose.foundation.layout.RowScope
- import androidx.compose.foundation.layout.Spacer
+-import androidx.compose.foundation.layout.Spacer
  import androidx.compose.foundation.layout.fillMaxWidth
 +import androidx.compose.foundation.layout.heightIn
  import androidx.compose.foundation.layout.padding
@@ -3565,19 +3549,19 @@ index 3e5da10..5a64f74 100644
  import androidx.compose.material.icons.Icons
  import androidx.compose.material.icons.filled.ArrowDownward
  import androidx.compose.material.icons.filled.ArrowUpward
+-import androidx.compose.material.icons.rounded.CheckBox
+-import androidx.compose.material.icons.rounded.CheckBoxOutlineBlank
+-import androidx.compose.material.icons.rounded.DisabledByDefault
+-import androidx.compose.material3.Checkbox
 +import androidx.compose.material.icons.rounded.Check
- import androidx.compose.material.icons.rounded.CheckBox
- import androidx.compose.material.icons.rounded.CheckBoxOutlineBlank
 +import androidx.compose.material.icons.rounded.CheckCircle
- import androidx.compose.material.icons.rounded.DisabledByDefault
 +import androidx.compose.material.icons.rounded.FilterList
 +import androidx.compose.material.icons.rounded.RemoveCircle
 +import androidx.compose.material.icons.rounded.SwapVert
 +import androidx.compose.material.icons.rounded.Tune
- import androidx.compose.material3.Checkbox
  import androidx.compose.material3.DropdownMenuItem
  import androidx.compose.material3.ExposedDropdownMenu
-@@ -28,14 +39,17 @@ import androidx.compose.material3.ExposedDropdownMenuAnchorType
+ import androidx.compose.material3.ExposedDropdownMenuAnchorType
  import androidx.compose.material3.ExposedDropdownMenuBox
  import androidx.compose.material3.ExposedDropdownMenuDefaults
  import androidx.compose.material3.Icon
@@ -3595,7 +3579,7 @@ index 3e5da10..5a64f74 100644
  import androidx.compose.runtime.getValue
  import androidx.compose.runtime.mutableIntStateOf
  import androidx.compose.runtime.mutableStateOf
-@@ -43,6 +57,7 @@ import androidx.compose.runtime.remember
+@@ -43,6 +52,7 @@ import androidx.compose.runtime.remember
  import androidx.compose.runtime.setValue
  import androidx.compose.ui.Alignment
  import androidx.compose.ui.Modifier
@@ -3603,7 +3587,15 @@ index 3e5da10..5a64f74 100644
  import androidx.compose.ui.graphics.Color
  import androidx.compose.ui.graphics.painter.Painter
  import androidx.compose.ui.graphics.vector.ImageVector
-@@ -77,7 +92,8 @@ fun HeadingItem(labelRes: StringResource) {
+@@ -59,7 +69,6 @@ import tachiyomi.presentation.core.components.material.DISABLED_ALPHA
+ import tachiyomi.presentation.core.components.material.Slider
+ import tachiyomi.presentation.core.components.material.padding
+ import tachiyomi.presentation.core.i18n.stringResource
+-import tachiyomi.presentation.core.theme.header
+ import tachiyomi.presentation.core.util.collectAsState
+ import tachiyomi.presentation.core.util.secondaryItemAlpha
+ 
+@@ -77,7 +86,8 @@ fun HeadingItem(labelRes: StringResource) {
  fun HeadingItem(text: String) {
      Text(
          text = text,
@@ -3613,7 +3605,7 @@ index 3e5da10..5a64f74 100644
          modifier = Modifier
              .fillMaxWidth()
              .padding(
-@@ -121,18 +137,12 @@ fun SortItem(label: String, sortDescending: Boolean?, onClick: () -> Unit) {
+@@ -121,18 +131,12 @@ fun SortItem(label: String, sortDescending: Boolean?, onClick: () -> Unit) {
  fun BaseSortItem(label: String, icon: ImageVector?, onClick: () -> Unit) {
      BaseSettingsItem(
          label = label,
@@ -3637,7 +3629,7 @@ index 3e5da10..5a64f74 100644
      )
  }
  
-@@ -150,10 +160,16 @@ fun CheckboxItem(label: String, pref: Preference<Boolean>) {
+@@ -150,10 +154,16 @@ fun CheckboxItem(label: String, pref: Preference<Boolean>) {
  fun CheckboxItem(label: String, checked: Boolean, onClick: () -> Unit) {
      BaseSettingsItem(
          label = label,
@@ -3656,7 +3648,7 @@ index 3e5da10..5a64f74 100644
              )
          },
          onClick = onClick,
-@@ -194,10 +210,12 @@ fun SliderItem(
+@@ -194,10 +204,12 @@ fun SliderItem(
          onChange = onChange,
          titleStyle = labelStyle,
          pillColor = pillColor,
@@ -3673,7 +3665,7 @@ index 3e5da10..5a64f74 100644
      )
  }
  
-@@ -340,10 +358,19 @@ fun TriStateItem(
+@@ -340,10 +352,19 @@ fun TriStateItem(
      label: String,
      state: TriState,
      enabled: Boolean = true,
@@ -3693,7 +3685,7 @@ index 3e5da10..5a64f74 100644
              .clickable(
                  enabled = enabled && onClick != null,
                  onClick = {
-@@ -363,28 +390,40 @@ fun TriStateItem(
+@@ -363,28 +384,40 @@ fun TriStateItem(
          horizontalArrangement = Arrangement.spacedBy(MaterialTheme.padding.large),
      ) {
          val stateAlpha = if (enabled && onClick != null) 1f else DISABLED_ALPHA
@@ -3752,7 +3744,7 @@ index 3e5da10..5a64f74 100644
      }
  }
  
-@@ -415,21 +454,17 @@ fun IconItem(
+@@ -415,21 +448,17 @@ fun IconItem(
              Icon(
                  painter = icon,
                  contentDescription = label,
@@ -3776,7 +3768,7 @@ index 3e5da10..5a64f74 100644
          HeadingItem(labelRes)
          FlowRow(
              modifier = Modifier.padding(
-@@ -467,9 +502,18 @@ private fun BaseSettingsItem(
+@@ -467,9 +496,18 @@ private fun BaseSettingsItem(
      label: String,
      widget: @Composable RowScope.() -> Unit,
      onClick: () -> Unit,
@@ -3795,7 +3787,7 @@ index 3e5da10..5a64f74 100644
              .clickable(onClick = onClick)
              .fillMaxWidth()
              .padding(
-@@ -479,10 +523,30 @@ private fun BaseSettingsItem(
+@@ -479,10 +517,30 @@ private fun BaseSettingsItem(
          verticalAlignment = Alignment.CenterVertically,
          horizontalArrangement = Arrangement.spacedBy(24.dp),
      ) {
