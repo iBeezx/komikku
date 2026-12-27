@@ -11,8 +11,10 @@ jobs:
         with:
           fetch-depth: 0
 
-      - name: Aplicar el parche
-        run: git apply --3way komikku-m3-expressive-1.patch
+      - name: Aplicar los parches
+        run: |
+          git apply --3way komikku-m3-expressive-1.patch
+          git apply --3way taison-sugerencias.patch
 
       - uses: actions/setup-java@b6effb05e454b25005698d916606bdc6ffcbf961 # v5.7.0
         with:
