@@ -59,6 +59,39 @@ index 411807c6e..158ad3fe0 100644
              Preference.PreferenceItem.SwitchPreference(
                  preference = trackPreferences.trackOnAddingToLibrary,
                  title = stringResource(KMR.strings.pref_track_on_add_library),
+diff --git a/app/src/main/java/eu/kanade/tachiyomi/data/track/anilist/AnilistApi.kt b/app/src/main/java/eu/kanade/tachiyomi/data/track/anilist/AnilistApi.kt
+index 498e57660..f436d8ebf 100644
+--- a/app/src/main/java/eu/kanade/tachiyomi/data/track/anilist/AnilistApi.kt
++++ b/app/src/main/java/eu/kanade/tachiyomi/data/track/anilist/AnilistApi.kt
+@@ -461,6 +461,19 @@ class AnilistApi(val client: OkHttpClient, interceptor: AnilistInterceptor) {
+             |query ($mangaId: Int!) {
+                 |Media (id: $mangaId) {
+                     |id
++                    |staff {
++                        |edges {
++                            |role
++                            |id
++                            |node {
++                                |name {
++                                    |full
++                                    |userPreferred
++                                    |native
++                                |}
++                            |}
++                        |}
++                    |}
+                     |title {
+                         |userPreferred
+                     |}
+@@ -484,7 +497,7 @@ class AnilistApi(val client: OkHttpClient, interceptor: AnilistInterceptor) {
+             val payload = buildJsonObject {
+                 put("query", query)
+                 putJsonObject("variables") {
+-                    put("mangaId", id)
++                    put("mangaId", id.toInt())
+                 }
+             }
+             with(json) {
 diff --git a/app/src/main/java/eu/kanade/tachiyomi/ui/browse/suggestions/SuggestionsScreenModel.kt b/app/src/main/java/eu/kanade/tachiyomi/ui/browse/suggestions/SuggestionsScreenModel.kt
 index e367301ac..6c7b52cc5 100644
 --- a/app/src/main/java/eu/kanade/tachiyomi/ui/browse/suggestions/SuggestionsScreenModel.kt
@@ -197,10 +230,10 @@ index 1681b053b..8563de4fe 100644
                      }
 diff --git a/app/src/main/java/ibeezx/komikku/linking/LibraryLinkJob.kt b/app/src/main/java/ibeezx/komikku/linking/LibraryLinkJob.kt
 new file mode 100644
-index 000000000..2d99bb5cd
+index 000000000..4b840a8a3
 --- /dev/null
 +++ b/app/src/main/java/ibeezx/komikku/linking/LibraryLinkJob.kt
-@@ -0,0 +1,181 @@
+@@ -0,0 +1,185 @@
 +package ibeezx.komikku.linking
 +
 +import android.app.PendingIntent
@@ -323,7 +356,11 @@ index 000000000..2d99bb5cd
 +    private suspend fun linkOne(tracker: Tracker, item: LinkItem) {
 +        val candidate = item.candidate ?: return
 +        // Not Tracker.register: that one hides failures behind a toast
-+        Injekt.get<AddTracks>().bind(tracker, candidate.toTrack(tracker.id), item.mangaId)
++        // bind() takes the id of the manga from the track itself, Tracker.register is what fills it in
++        val track = candidate.toTrack(tracker.id).apply { manga_id = item.mangaId }
++        Injekt.get<AddTracks>().bind(tracker, track, item.mangaId)
++        val isSaved = Injekt.get<GetTracks>().await(item.mangaId).any { it.trackerId == tracker.id }
++        check(isSaved) { "The link was not saved in the app" }
 +        LinkStore.updateItem(item.mangaId) { it.copy(status = LinkStatus.LINKED, options = emptyList()) }
 +    }
 +
@@ -1126,10 +1163,10 @@ index 000000000..ab7db867b
 +    lowercase().map { ACCENTS[it] ?: it }.filter { it.isLetterOrDigit() }.joinToString("")
 diff --git a/app/src/main/java/ibeezx/komikku/track/TrackerTitleSearch.kt b/app/src/main/java/ibeezx/komikku/track/TrackerTitleSearch.kt
 new file mode 100644
-index 000000000..e7db0c13a
+index 000000000..aaaf9d5a6
 --- /dev/null
 +++ b/app/src/main/java/ibeezx/komikku/track/TrackerTitleSearch.kt
-@@ -0,0 +1,179 @@
+@@ -0,0 +1,181 @@
 +package ibeezx.komikku.track
 +
 +import eu.kanade.tachiyomi.data.track.EnhancedTracker
@@ -1212,7 +1249,7 @@ index 000000000..e7db0c13a
 +        }
 +
 +        // The linked entry is exact, so it goes first
-+        val linked = entry?.idFor(tracker)?.let { id -> lookup("id $id") { tracker.searchById(id) } }
++        val linked = entry?.idFor(tracker)?.let { id -> lookup("id $id") { tracker.requireById(id) } }
 +
 +        val others = (listOfNotNull(entry?.mainTitle) + fromDescription)
 +            .filterNot { sameTitle(it, title) }
@@ -1226,12 +1263,10 @@ index 000000000..e7db0c13a
 +            emptyList()
 +        } else {
 +            similar.mapNotNull { close ->
-+                val id = close.idFor(tracker)
-+                when {
-+                    id != null -> lookup("id $id") { tracker.searchById(id) }
-+                    else -> close.mainTitle?.takeIf { close === similar.first() }
++                close.idFor(tracker)?.let { id -> lookup("id $id") { tracker.requireById(id) } }
++                    // No link to this service, or it failed: the closest entry can still go by name
++                    ?: close.mainTitle?.takeIf { close === similar.first() }
 +                        ?.let { name -> lookup(name) { tracker.search(name.sanitize()) }?.firstOrNull() }
-+                }
 +            }
 +        }
 +
@@ -1241,6 +1276,10 @@ index 000000000..e7db0c13a
 +                .singleOrNull { result -> fromDescription.any { exactTitle(result.title, it) } }
 +        return Match(results, exact, isIncomplete)
 +    }
++
++    // searchById answers null when it fails, which must count as a failed lookup
++    private suspend fun Tracker.requireById(id: String): TrackSearch =
++        checkNotNull(searchById(id)) { "No entry for id $id" }
 +
 +    /** [isIncomplete]: some lookup failed, so more may exist than [results] shows. */
 +    class Match(val results: List<TrackSearch>, val exact: TrackSearch?, val isIncomplete: Boolean = false)
