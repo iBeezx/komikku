@@ -1,0 +1,32 @@
+name: Actualizar Komikku
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  actualizar:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: feat/m3-expressive-suggestions
+          fetch-depth: 0
+
+      - name: Guardar cambios y fusionar v1.14.3
+        run: |
+          git config user.name "github-actions"
+          git config user.email "github-actions@users.noreply.github.com"
+          git apply --3way taison-seguimiento.patch
+          git rm -q -- ':(glob)*.patch'
+          git commit -m "Seguimiento y sincronización de biblioteca"
+          git fetch https://github.com/komikku-app/komikku.git refs/tags/v1.14.3
+          if ! git merge --no-edit 'FETCH_HEAD^{commit}'; then
+            test "$(git diff --name-only --diff-filter=U)" = "ISSUES.md"
+            sed -i '/^<<<<<<< /d;/^=======$/d;/^>>>>>>> /d' ISSUES.md
+            git add ISSUES.md
+            git commit --no-edit
+          fi
+          git push
