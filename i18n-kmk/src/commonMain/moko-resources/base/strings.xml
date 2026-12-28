@@ -260,4 +260,26 @@
     <string name="suggestions_hidden">Removed from recommendations</string>
     <string name="suggestions_undo">Undo</string>
     <string name="suggestions_restore">Restore hidden (%1$d)</string>
+    <string name="link_title">Sync library</string>
+    <string name="link_summary">Link many titles to a tracker at once</string>
+    <string name="link_intro">Pick a service and categories, then scan. Scanning only searches: nothing changes in your list until you confirm. Titles already linked are skipped. A large library can take a long while.</string>
+    <string name="link_no_tracker">Sign in to a tracking service first.</string>
+    <string name="link_titles">%1$d titles</string>
+    <string name="link_scan">Scan library</string>
+    <string name="link_progress">%1$d of %2$d searched</string>
+    <string name="link_stop">Pause</string>
+    <string name="link_resume">Continue</string>
+    <string name="link_restart">Start over</string>
+    <string name="link_ready">Ready</string>
+    <string name="link_linked">Linked</string>
+    <string name="link_not_found">Not found. Tap to search</string>
+    <string name="link_error">Search failed. Tap to search</string>
+    <string name="link_selected">Link %1$d titles</string>
+    <string name="link_confirm">The ticked titles will be added to your list on the service, with your reading progress. Entries you already have there are kept. This cannot be undone from here.</string>
+    <string name="link_stopped">Stopped after repeated errors. Open Sync library to continue.</string>
+    <string name="link_finished">Finished. Open Sync library to see the result.</string>
+    <string name="link_to_choose">To choose</string>
+    <string name="link_no_results">No results</string>
+    <string name="link_options">%1$d options. Tap to choose</string>
+    <string name="link_retry">Search these again</string>
 </resources>

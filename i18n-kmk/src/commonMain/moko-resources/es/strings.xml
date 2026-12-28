@@ -198,4 +198,26 @@
     <string name="suggestions_hidden">Ya no se va a recomendar</string>
     <string name="suggestions_undo">Deshacer</string>
     <string name="suggestions_restore">Restaurar ocultas (%1$d)</string>
+    <string name="link_title">Sincronizar biblioteca</string>
+    <string name="link_summary">Vincula muchos títulos a un servicio de una sola vez</string>
+    <string name="link_intro">Elige un servicio y las categorías y escanea. El escaneo solo busca: nada cambia en tu lista hasta que confirmes. Los títulos ya vinculados se omiten. Una biblioteca grande puede tardar bastante.</string>
+    <string name="link_no_tracker">Primero inicia sesión en un servicio de seguimiento.</string>
+    <string name="link_titles">%1$d títulos</string>
+    <string name="link_scan">Escanear biblioteca</string>
+    <string name="link_progress">%1$d de %2$d buscados</string>
+    <string name="link_stop">Pausar</string>
+    <string name="link_resume">Continuar</string>
+    <string name="link_restart">Empezar de nuevo</string>
+    <string name="link_ready">Listos</string>
+    <string name="link_linked">Vinculados</string>
+    <string name="link_not_found">Sin resultados. Toca para buscar</string>
+    <string name="link_error">Falló la búsqueda. Toca para buscar</string>
+    <string name="link_selected">Vincular %1$d títulos</string>
+    <string name="link_confirm">Los títulos marcados se agregarán a tu lista del servicio, con tu progreso de lectura. Las entradas que ya tengas allí se conservan. Esto no se puede deshacer desde aquí.</string>
+    <string name="link_stopped">Detenido tras varios errores. Abre Sincronizar biblioteca para continuar.</string>
+    <string name="link_finished">Terminado. Abre Sincronizar biblioteca para ver el resultado.</string>
+    <string name="link_to_choose">Por elegir</string>
+    <string name="link_no_results">Sin resultados</string>
+    <string name="link_options">%1$d opciones. Toca para elegir</string>
+    <string name="link_retry">Volver a buscar estos</string>
 </resources>

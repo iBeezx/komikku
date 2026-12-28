@@ -71,7 +71,9 @@ import eu.kanade.tachiyomi.util.system.toast
 import exh.metadata.metadata.base.TrackerIdMetadata
 import exh.source.MERGED_SOURCE_ID
 import exh.source.getMainSource
+import ibeezx.komikku.track.TrackerTitleSearch
 import kotlinx.collections.immutable.ImmutableList
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -80,7 +82,6 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import logcat.LogPriority
 import tachiyomi.core.common.i18n.stringResource
-import tachiyomi.core.common.util.QuerySanitizer.sanitize
 import tachiyomi.core.common.util.lang.launchNonCancellable
 import tachiyomi.core.common.util.lang.withIOContext
 import tachiyomi.core.common.util.lang.withUIContext
@@ -104,6 +105,7 @@ import uy.kohesive.injekt.injectLazy
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneOffset
+import kotlin.coroutines.cancellation.CancellationException
 
 data class TrackInfoDialogHomeScreen(
     private val mangaId: Long,
@@ -837,11 +839,14 @@ data class TrackerSearchScreen(
     private class Model(
         private val mangaId: Long,
         private val currentUrl: String? = null,
-        initialQuery: String,
+        private val initialQuery: String,
         private val tracker: Tracker,
     ) : StateScreenModel<Model.State>(State()) {
 
         val supportsPrivateTracking = tracker.supportsPrivateTracking
+
+        private val titleSearch = TrackerTitleSearch()
+        private var searchJob: Job? = null
 
         init {
             // Run search on first launch
@@ -851,14 +856,24 @@ data class TrackerSearchScreen(
         }
 
         fun trackingSearch(query: String) {
-            screenModelScope.launch {
+            // A slower, older search must not overwrite a newer one
+            searchJob?.cancel()
+            searchJob = screenModelScope.launch {
                 // To show loading state
                 mutableState.update { it.copy(queryResult = null, selected = null) }
 
                 val result = withIOContext {
                     try {
-                        val results = tracker.search(query.sanitize())
+                        // The description belongs to the manga's own title, not to one typed by hand
+                        val description = if (query == initialQuery) {
+                            Injekt.get<GetManga>().await(mangaId)?.description
+                        } else {
+                            null
+                        }
+                        val results = titleSearch.search(tracker, query, description)
                         Result.success(results)
+                    } catch (e: CancellationException) {
+                        throw e
                     } catch (e: Throwable) {
                         Result.failure(e)
                     }

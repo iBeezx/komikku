@@ -603,9 +603,13 @@ private fun MangaScreenSmallImpl(
         val showPlaceholder = loadingInfo || loadingChapters
         val fadeInSpec = MaterialTheme.motionScheme.slowEffectsSpec<Float>()
 
+        // The first load stays one until it ends, even after part of the data has arrived
+        var isFirstLoad by remember { mutableStateOf(state.isRefreshingData) }
+        if (!state.isRefreshingData) isFirstLoad = false
+
         PullRefresh(
-            // The placeholder is the indicator of the first load, pulling is for later or cached refreshes
-            refreshing = state.isRefreshingData && !showPlaceholder,
+            // The placeholder is the indicator of the first load, pulling is for later refreshes
+            refreshing = state.isRefreshingData && !isFirstLoad && !showPlaceholder,
             onRefresh = onRefresh,
             enabled = !isAnySelected,
             indicatorPadding = PaddingValues(top = topPadding),

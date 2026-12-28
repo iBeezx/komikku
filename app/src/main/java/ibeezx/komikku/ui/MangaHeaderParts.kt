@@ -49,12 +49,11 @@ fun CoverInfoRow(
         val coverWidth = COVER_WIDTH.roundToPx()
         val coverHeight = COVER_HEIGHT.roundToPx()
         val spacing = 16.dp.roundToPx()
-        val infoWidth = (constraints.maxWidth - coverWidth - spacing).coerceAtLeast(0)
-        // Allow info column to grow past coverHeight for large fonts without leaving an oversized gap
+        // With large fonts the info column grows, so the buttons are not clipped
+        val height = (coverHeight * fontScale.coerceAtLeast(1f)).toInt()
         val infoPlaceable = infoMeasurable.measure(
-            Constraints(minWidth = infoWidth, maxWidth = infoWidth, minHeight = coverHeight, maxHeight = Constraints.Infinity),
+            Constraints.fixed((constraints.maxWidth - coverWidth - spacing).coerceAtLeast(0), height),
         )
-        val height = maxOf(coverHeight, infoPlaceable.height)
         val coverPlaceable = coverMeasurable.measure(Constraints.fixed(coverWidth, coverHeight))
         layout(constraints.maxWidth, height) {
             coverPlaceable.placeRelative(0, height - coverHeight)

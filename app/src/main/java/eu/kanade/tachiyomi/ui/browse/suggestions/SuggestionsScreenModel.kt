@@ -65,7 +65,7 @@ class SuggestionsScreenModel(
     private val getManga: GetManga = Injekt.get(),
     private val networkToLocalManga: NetworkToLocalManga = Injekt.get(),
     preferenceStore: PreferenceStore = Injekt.get(),
-) : StateScreenModel<SuggestionsScreenModel.State>(State(isLoading = false)) {
+) : StateScreenModel<SuggestionsScreenModel.State>(State()) {
 
     private var loadJob: Job? = null
     private var lastLoadedAtMillis: Long = 0L
@@ -146,11 +146,7 @@ class SuggestionsScreenModel(
             val incognito = basePreferences.incognitoMode.get()
             val history = safe("load history") { history().first() }.orEmpty().distinctBy { it.mangaId }
             val favorites = safe("load favorites") { getFavorites.await() }.orEmpty()
-            val read = if (incognito) {
-                emptyList()
-            } else {
-                history.take(30).mapNotNull { safe("load manga ${it.mangaId}") { getManga.await(it.mangaId) } }
-            }
+            val read = history.take(30).mapNotNull { safe("load manga ${it.mangaId}") { getManga.await(it.mangaId) } }
             val known = (favorites + read).mapTo(HashSet()) { it.source to it.url }
 
             // Recently read titles weigh more than the rest of the library
@@ -233,8 +229,7 @@ class SuggestionsScreenModel(
                 safe("fetch ${source.name}") {
                     withTimeoutOrNull(SOURCE_TIMEOUT) {
                         val found = request(source).map { it.toDomainManga(source.id) }.distinctBy { it.url }
-                        // Keep stored details of titles already in the database
-                        networkToLocalManga(found, updateInfo = false)
+                        networkToLocalManga(found)
                     }
                 }.orEmpty()
             }
@@ -245,7 +240,6 @@ class SuggestionsScreenModel(
 
     private suspend fun related(seed: Manga): List<Manga> {
         val source = sourceManager.get(seed.source) ?: return emptyList()
-        if (!source.supportsRelatedMangas) return emptyList()
         val found = mutableListOf<eu.kanade.tachiyomi.source.model.SManga>()
         val mutex = Mutex()
         safe("related ${source.name} (${seed.title})") {
@@ -264,12 +258,15 @@ class SuggestionsScreenModel(
         return safe("save related ${source.name}") { networkToLocalManga(domain, updateInfo = false) }.orEmpty()
     }
 
-    /** Extensions can fail in unexpected ways, and one broken source must not empty the screen. */
+    /**
+     * Catches Throwable on purpose: an outdated extension throws Errors such as NoSuchMethodError,
+     * and one broken source must neither empty the screen nor close the app.
+     */
     private suspend fun <T> safe(tag: String, block: suspend () -> T): T? = try {
         block()
     } catch (e: CancellationException) {
         throw e
-    } catch (e: Exception) {
+    } catch (e: Throwable) {
         xLogE("Suggestions: $tag failed", e)
         null
     }

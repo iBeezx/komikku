@@ -461,6 +461,19 @@ class AnilistApi(val client: OkHttpClient, interceptor: AnilistInterceptor) {
             |query ($mangaId: Int!) {
                 |Media (id: $mangaId) {
                     |id
+                    |staff {
+                        |edges {
+                            |role
+                            |id
+                            |node {
+                                |name {
+                                    |full
+                                    |userPreferred
+                                    |native
+                                |}
+                            |}
+                        |}
+                    |}
                     |title {
                         |userPreferred
                     |}
@@ -484,7 +497,7 @@ class AnilistApi(val client: OkHttpClient, interceptor: AnilistInterceptor) {
             val payload = buildJsonObject {
                 put("query", query)
                 putJsonObject("variables") {
-                    put("mangaId", id)
+                    put("mangaId", id.toInt())
                 }
             }
             with(json) {
