@@ -1,0 +1,1297 @@
+diff --git a/app/src/main/java/eu/kanade/tachiyomi/ui/browse/migration/sources/MigrateSourceTab.kt b/app/src/main/java/eu/kanade/tachiyomi/ui/browse/migration/sources/MigrateSourceTab.kt
+index c0ffc176e..ecbada40f 100644
+--- a/app/src/main/java/eu/kanade/tachiyomi/ui/browse/migration/sources/MigrateSourceTab.kt
++++ b/app/src/main/java/eu/kanade/tachiyomi/ui/browse/migration/sources/MigrateSourceTab.kt
+@@ -2,6 +2,7 @@ package eu.kanade.tachiyomi.ui.browse.migration.sources
+ 
+ import androidx.compose.material.icons.Icons
+ import androidx.compose.material.icons.automirrored.outlined.HelpOutline
++import androidx.compose.material.icons.outlined.SwapHoriz
+ import androidx.compose.runtime.Composable
+ import androidx.compose.runtime.collectAsState
+ import androidx.compose.runtime.getValue
+@@ -14,8 +15,10 @@ import eu.kanade.presentation.browse.MigrateSourceScreen
+ import eu.kanade.presentation.components.AppBar
+ import eu.kanade.presentation.components.TabContent
+ import eu.kanade.tachiyomi.ui.browse.migration.manga.MigrateMangaScreen
++import ibeezx.komikku.migration.BulkMigrationScreen
+ import kotlinx.collections.immutable.persistentListOf
+ import tachiyomi.i18n.MR
++import tachiyomi.i18n.kmk.KMR
+ import tachiyomi.presentation.core.i18n.stringResource
+ 
+ @Composable
+@@ -28,6 +31,11 @@ fun Screen.migrateSourceTab(): TabContent {
+     return TabContent(
+         titleRes = MR.strings.label_migration,
+         actions = persistentListOf(
++            AppBar.Action(
++                title = stringResource(KMR.strings.migrate_bulk_title),
++                icon = Icons.Outlined.SwapHoriz,
++                onClick = { navigator.push(BulkMigrationScreen()) },
++            ),
+             AppBar.Action(
+                 title = stringResource(MR.strings.migration_help_guide),
+                 icon = Icons.AutoMirrored.Outlined.HelpOutline,
+diff --git a/app/src/main/java/ibeezx/komikku/linking/Batch.kt b/app/src/main/java/ibeezx/komikku/linking/Batch.kt
+new file mode 100644
+index 000000000..4c74baa4b
+--- /dev/null
++++ b/app/src/main/java/ibeezx/komikku/linking/Batch.kt
+@@ -0,0 +1,63 @@
++package ibeezx.komikku.linking
++
++import exh.log.xLogE
++import kotlinx.coroutines.CancellationException
++import kotlinx.coroutines.delay
++import kotlin.time.Duration.Companion.seconds
++
++// A single failure is usually about that title, several in a row mean the service is refusing requests
++private const val FAILURES_BEFORE_WAITING = 3
++private const val MAX_WAITS = 3
++private val PAUSE = 2.seconds
++private val COOL_DOWN = 60.seconds
++
++/**
++ * Works through [items], keeping the phone awake as little as possible: it only waits when failures
++ * pile up, and titles that failed get one more try at the end, all together.
++ *
++ * Returns false when it gave up because the service kept failing.
++ */
++suspend fun <T> runBatch(
++    items: List<T>,
++    onProgress: (done: Int, total: Int) -> Unit,
++    onFailure: (T) -> Unit,
++    process: suspend (T) -> Unit,
++): Boolean {
++    var failuresInARow = 0
++    var waits = 0
++
++    suspend fun attempt(item: T): Boolean = try {
++        process(item)
++        true
++    } catch (e: CancellationException) {
++        throw e
++    } catch (e: Throwable) {
++        // Throwable: an outdated extension throws Errors
++        xLogE("Batch item failed", e)
++        false
++    }
++
++    suspend fun pass(queue: List<T>, failed: MutableList<T>): Boolean {
++        queue.forEachIndexed { index, item ->
++            onProgress(index, queue.size)
++            if (attempt(item)) {
++                failuresInARow = 0
++            } else {
++                failed += item
++                onFailure(item)
++                failuresInARow++
++                if (failuresInARow >= FAILURES_BEFORE_WAITING) {
++                    if (waits >= MAX_WAITS) return false
++                    waits++
++                    delay(COOL_DOWN)
++                }
++            }
++            delay(PAUSE)
++        }
++        return true
++    }
++
++    val failed = mutableListOf<T>()
++    if (!pass(items, failed)) return false
++    return pass(failed.toList(), mutableListOf())
++}
+diff --git a/app/src/main/java/ibeezx/komikku/linking/LibraryLinkJob.kt b/app/src/main/java/ibeezx/komikku/linking/LibraryLinkJob.kt
+index 4b840a8a3..952d428bd 100644
+--- a/app/src/main/java/ibeezx/komikku/linking/LibraryLinkJob.kt
++++ b/app/src/main/java/ibeezx/komikku/linking/LibraryLinkJob.kt
+@@ -21,10 +21,7 @@ import eu.kanade.tachiyomi.util.system.notificationBuilder
+ import eu.kanade.tachiyomi.util.system.notify
+ import eu.kanade.tachiyomi.util.system.setForegroundSafely
+ import eu.kanade.tachiyomi.util.system.workManager
+-import exh.log.xLogE
+ import ibeezx.komikku.track.TrackerTitleSearch
+-import kotlinx.coroutines.CancellationException
+-import kotlinx.coroutines.delay
+ import kotlinx.coroutines.flow.Flow
+ import kotlinx.coroutines.flow.map
+ import tachiyomi.core.common.i18n.stringResource
+@@ -34,18 +31,12 @@ import tachiyomi.i18n.kmk.KMR
+ import uy.kohesive.injekt.Injekt
+ import uy.kohesive.injekt.api.get
+ import java.io.IOException
+-import kotlin.time.Duration.Companion.seconds
+ 
+ private const val WORK_NAME = "LibraryLinkJob"
+ private const val KEY_LINK = "link"
+ private const val NOTIFICATION_PROGRESS = -1801
+ private const val NOTIFICATION_DONE = -1802
+ private const val MAX_OPTIONS = 8
+-private const val MAX_FAILURES_IN_A_ROW = 5
+-
+-// Trackers limit requests per minute
+-private val PAUSE = 2.seconds
+-private val RETRY_WAIT = 60.seconds
+ 
+ /** Searches the tracker for every title of the session, or links the ticked ones. */
+ class LibraryLinkJob(private val context: Context, params: WorkerParameters) : CoroutineWorker(context, params) {
+@@ -72,24 +63,17 @@ class LibraryLinkJob(private val context: Context, params: WorkerParameters) : C
+             }
+         }
+         val titleSearch = TrackerTitleSearch()
+-        var failures = 0
+-        for ((index, item) in queue.withIndex()) {
+-            context.notify(NOTIFICATION_PROGRESS, progressNotification(index, queue.size))
+-            val done = retrying(item) {
+-                if (link) linkOne(tracker, item) else scanOne(titleSearch, tracker, item)
+-            }
+-            if (!done && !link) LinkStore.updateItem(item.mangaId) { it.copy(status = LinkStatus.ERROR) }
+-            failures = if (done) 0 else failures + 1
+-            // No session or no service: the rest would fail the same way
+-            if (failures >= MAX_FAILURES_IN_A_ROW) break
+-            delay(PAUSE)
++        val completed = runBatch(
++            items = queue,
++            onProgress = { done, total -> context.notify(NOTIFICATION_PROGRESS, progressNotification(done, total)) },
++            onFailure = { item ->
++                if (!link) LinkStore.updateItem(item.mangaId) { it.copy(status = LinkStatus.ERROR) }
++            },
++        ) { item ->
++            if (link) linkOne(tracker, item) else scanOne(titleSearch, tracker, item)
+         }
+ 
+-        val message = if (failures >= MAX_FAILURES_IN_A_ROW) {
+-            KMR.strings.link_stopped
+-        } else {
+-            KMR.strings.link_finished
+-        }
++        val message = if (completed) KMR.strings.link_finished else KMR.strings.link_stopped
+         context.notify(
+             NOTIFICATION_DONE,
+             baseNotification().setContentText(context.stringResource(message)).setAutoCancel(true).build(),
+@@ -128,22 +112,6 @@ class LibraryLinkJob(private val context: Context, params: WorkerParameters) : C
+         LinkStore.updateItem(item.mangaId) { it.copy(status = LinkStatus.LINKED, options = emptyList()) }
+     }
+ 
+-    /** One more try after a pause, which is what a rate limit asks for. */
+-    private suspend fun retrying(item: LinkItem, block: suspend () -> Unit): Boolean {
+-        repeat(2) { attempt ->
+-            try {
+-                block()
+-                return true
+-            } catch (e: CancellationException) {
+-                throw e
+-            } catch (e: Exception) {
+-                xLogE("Library link failed for ${item.title}", e)
+-                if (attempt == 0) delay(RETRY_WAIT)
+-            }
+-        }
+-        return false
+-    }
+-
+     private fun baseNotification() = context.notificationBuilder(Notifications.CHANNEL_LIBRARY_PROGRESS) {
+         setSmallIcon(R.drawable.ic_komikku)
+         setContentTitle(context.stringResource(KMR.strings.link_title))
+@@ -157,6 +125,12 @@ class LibraryLinkJob(private val context: Context, params: WorkerParameters) : C
+         .setProgress(total, done, false)
+         .setOngoing(true)
+         .setOnlyAlertOnce(true)
++        // What was done is saved, the screen offers to continue
++        .addAction(
++            R.drawable.ic_pause_24dp,
++            context.stringResource(KMR.strings.link_stop),
++            context.workManager.createCancelPendingIntent(id),
++        )
+         .build()
+ 
+     override suspend fun getForegroundInfo() = ForegroundInfo(
+diff --git a/app/src/main/java/ibeezx/komikku/linking/LibraryLinkScreen.kt b/app/src/main/java/ibeezx/komikku/linking/LibraryLinkScreen.kt
+index ca1c55bd4..4964e4901 100644
+--- a/app/src/main/java/ibeezx/komikku/linking/LibraryLinkScreen.kt
++++ b/app/src/main/java/ibeezx/komikku/linking/LibraryLinkScreen.kt
+@@ -162,6 +162,8 @@ private fun Review(
+                     else -> LinkFilter.NOT_FOUND
+                 }
+             }
++            // Failed searches first: they are the ones worth trying again
++            .mapValues { (_, items) -> items.sortedByDescending { it.status == LinkStatus.ERROR } }
+     }
+     val pending = session.items.count { it.status == LinkStatus.PENDING }
+     val selected = groups[LinkFilter.READY].orEmpty().count { it.selected }
+@@ -210,6 +212,14 @@ private fun Review(
+             }
+         }
+         if (filter == LinkFilter.NOT_FOUND && !state.isRunning && groups[filter].orEmpty().isNotEmpty()) {
++            val failed = groups[filter].orEmpty().count { it.status == LinkStatus.ERROR }
++            if (failed > 0) {
++                Text(
++                    text = stringResource(KMR.strings.link_failed_count, failed, groups[filter].orEmpty().size - failed),
++                    style = MaterialTheme.typography.bodySmall,
++                    modifier = Modifier.padding(horizontal = 16.dp),
++                )
++            }
+             TextButton(onClick = model::retryNotFound, modifier = Modifier.padding(horizontal = 8.dp)) {
+                 Text(stringResource(KMR.strings.link_retry))
+             }
+@@ -318,7 +328,7 @@ private fun Picker(picker: LibraryLinkScreenModel.Picker, model: LibraryLinkScre
+ }
+ 
+ @Composable
+-private fun Cover(data: Any?) {
++internal fun Cover(data: Any?) {
+     AsyncImage(
+         model = data,
+         contentDescription = null,
+@@ -328,7 +338,7 @@ private fun Cover(data: Any?) {
+ }
+ 
+ @Composable
+-private fun BottomButton(text: String, enabled: Boolean, onClick: () -> Unit) {
++internal fun BottomButton(text: String, enabled: Boolean, onClick: () -> Unit) {
+     Surface(color = MaterialTheme.colorScheme.surfaceContainer) {
+         Button(
+             onClick = onClick,
+diff --git a/app/src/main/java/ibeezx/komikku/migration/BulkMigrationJob.kt b/app/src/main/java/ibeezx/komikku/migration/BulkMigrationJob.kt
+new file mode 100644
+index 000000000..c2ddb4930
+--- /dev/null
++++ b/app/src/main/java/ibeezx/komikku/migration/BulkMigrationJob.kt
+@@ -0,0 +1,152 @@
++package ibeezx.komikku.migration
++
++import android.app.PendingIntent
++import android.content.Context
++import android.content.pm.ServiceInfo
++import android.os.Build
++import androidx.work.Constraints
++import androidx.work.CoroutineWorker
++import androidx.work.ExistingWorkPolicy
++import androidx.work.ForegroundInfo
++import androidx.work.NetworkType
++import androidx.work.OneTimeWorkRequestBuilder
++import androidx.work.WorkerParameters
++import androidx.work.workDataOf
++import eu.kanade.tachiyomi.R
++import eu.kanade.tachiyomi.data.notification.Notifications
++import eu.kanade.tachiyomi.util.system.notificationBuilder
++import eu.kanade.tachiyomi.util.system.notify
++import eu.kanade.tachiyomi.util.system.setForegroundSafely
++import eu.kanade.tachiyomi.util.system.workManager
++import ibeezx.komikku.linking.runBatch
++import kotlinx.coroutines.flow.Flow
++import kotlinx.coroutines.flow.map
++import mihon.domain.migration.usecases.MigrateMangaUseCase
++import tachiyomi.core.common.i18n.stringResource
++import tachiyomi.domain.manga.interactor.GetManga
++import tachiyomi.i18n.kmk.KMR
++import uy.kohesive.injekt.Injekt
++import uy.kohesive.injekt.api.get
++
++private const val WORK_NAME = "BulkMigrationJob"
++private const val KEY_MODE = "mode"
++private const val NOTIFICATION_PROGRESS = -1803
++private const val NOTIFICATION_DONE = -1804
++private const val MAX_OPTIONS = 8
++
++/** Searches replacements for every manga of the session, or migrates the ticked ones. */
++class BulkMigrationJob(private val context: Context, params: WorkerParameters) : CoroutineWorker(context, params) {
++
++    enum class Mode { SCAN, MIGRATE, COPY }
++
++    private val mode = Mode.valueOf(inputData.getString(KEY_MODE) ?: Mode.SCAN.name)
++
++    override suspend fun doWork(): Result {
++        val session = MigrationStore.session.value ?: return Result.success()
++        setForegroundSafely()
++
++        val scanning = mode == Mode.SCAN
++        val queue = session.items.filter {
++            if (scanning) {
++                it.status == MigrationStatus.PENDING || it.status == MigrationStatus.ERROR
++            } else {
++                it.status == MigrationStatus.READY && it.selected
++            }
++        }
++        val finder = ReplacementFinder()
++        val completed = runBatch(
++            items = queue,
++            onProgress = { done, total -> context.notify(NOTIFICATION_PROGRESS, progressNotification(done, total)) },
++            onFailure = { item ->
++                if (scanning) MigrationStore.updateItem(item.mangaId) { it.copy(status = MigrationStatus.ERROR) }
++            },
++        ) { item ->
++            if (scanning) scanOne(finder, session.targetSources, item) else migrateOne(item)
++        }
++
++        val message = if (completed) KMR.strings.migrate_bulk_finished else KMR.strings.migrate_bulk_stopped
++        context.notify(
++            NOTIFICATION_DONE,
++            baseNotification().setContentText(context.stringResource(message)).setAutoCancel(true).build(),
++        )
++        return Result.success()
++    }
++
++    private suspend fun scanOne(finder: ReplacementFinder, targets: List<Long>, item: MigrationItem) {
++        val result = finder.find(item.mangaId, targets)
++        MigrationStore.updateItem(item.mangaId) {
++            it.copy(
++                latest = result.latest,
++                status = when {
++                    result.safe != null -> MigrationStatus.READY
++                    result.options.isEmpty() -> MigrationStatus.NOT_FOUND
++                    else -> MigrationStatus.REVIEW
++                },
++                candidate = result.safe,
++                options = result.options.take(MAX_OPTIONS),
++                selected = result.safe != null,
++            )
++        }
++    }
++
++    private suspend fun migrateOne(item: MigrationItem) {
++        val getManga = Injekt.get<GetManga>()
++        val current = getManga.await(item.mangaId) ?: return
++        val candidate = item.candidate ?: return
++        // Already moved or removed from the library by hand: leave it alone
++        if (current.favorite) {
++            val target = checkNotNull(getManga.await(candidate.mangaId)) { "The replacement is gone" }
++            val replace = mode == Mode.MIGRATE
++            Injekt.get<MigrateMangaUseCase>()(current, target, replace)
++            // The use case hides its errors, so the result is checked
++            val moved = getManga.await(target.id)?.favorite == true &&
++                (!replace || getManga.await(current.id)?.favorite == false)
++            check(moved) { "The migration did not finish" }
++        }
++        MigrationStore.updateItem(item.mangaId) { it.copy(status = MigrationStatus.DONE, options = emptyList()) }
++    }
++
++    private fun baseNotification() = context.notificationBuilder(Notifications.CHANNEL_LIBRARY_PROGRESS) {
++        setSmallIcon(R.drawable.ic_komikku)
++        setContentTitle(context.stringResource(KMR.strings.migrate_bulk_title))
++        context.packageManager.getLaunchIntentForPackage(context.packageName)?.let {
++            setContentIntent(PendingIntent.getActivity(context, 0, it, PendingIntent.FLAG_IMMUTABLE))
++        }
++    }
++
++    private fun progressNotification(done: Int, total: Int) = baseNotification()
++        .setContentText("$done / $total")
++        .setProgress(total, done, false)
++        .setOngoing(true)
++        .setOnlyAlertOnce(true)
++        .addAction(
++            R.drawable.ic_pause_24dp,
++            context.stringResource(KMR.strings.link_stop),
++            context.workManager.createCancelPendingIntent(id),
++        )
++        .build()
++
++    override suspend fun getForegroundInfo() = ForegroundInfo(
++        NOTIFICATION_PROGRESS,
++        progressNotification(0, 0),
++        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC else 0,
++    )
++
++    companion object {
++        fun start(context: Context, mode: Mode) {
++            val request = OneTimeWorkRequestBuilder<BulkMigrationJob>()
++                .setInputData(workDataOf(KEY_MODE to mode.name))
++                .setConstraints(Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build())
++                .build()
++            context.workManager.enqueueUniqueWork(WORK_NAME, ExistingWorkPolicy.KEEP, request)
++        }
++
++        fun stop(context: Context) {
++            context.workManager.cancelUniqueWork(WORK_NAME)
++        }
++
++        fun isRunning(context: Context): Flow<Boolean> = context.workManager
++            .getWorkInfosForUniqueWorkFlow(WORK_NAME)
++            .map { infos -> infos.any { !it.state.isFinished } }
++    }
++}
+diff --git a/app/src/main/java/ibeezx/komikku/migration/BulkMigrationScreen.kt b/app/src/main/java/ibeezx/komikku/migration/BulkMigrationScreen.kt
+new file mode 100644
+index 000000000..e44ad4b42
+--- /dev/null
++++ b/app/src/main/java/ibeezx/komikku/migration/BulkMigrationScreen.kt
+@@ -0,0 +1,361 @@
++package ibeezx.komikku.migration
++
++import androidx.compose.foundation.clickable
++import androidx.compose.foundation.horizontalScroll
++import androidx.compose.foundation.layout.Arrangement
++import androidx.compose.foundation.layout.Column
++import androidx.compose.foundation.layout.PaddingValues
++import androidx.compose.foundation.layout.Row
++import androidx.compose.foundation.layout.fillMaxSize
++import androidx.compose.foundation.layout.fillMaxWidth
++import androidx.compose.foundation.layout.padding
++import androidx.compose.foundation.lazy.LazyColumn
++import androidx.compose.foundation.lazy.items
++import androidx.compose.foundation.rememberScrollState
++import androidx.compose.material3.AlertDialog
++import androidx.compose.material3.Checkbox
++import androidx.compose.material3.ExperimentalMaterial3Api
++import androidx.compose.material3.FilterChip
++import androidx.compose.material3.LinearProgressIndicator
++import androidx.compose.material3.ListItem
++import androidx.compose.material3.ListItemDefaults
++import androidx.compose.material3.MaterialTheme
++import androidx.compose.material3.ModalBottomSheet
++import androidx.compose.material3.OutlinedTextField
++import androidx.compose.material3.Text
++import androidx.compose.material3.TextButton
++import androidx.compose.runtime.Composable
++import androidx.compose.runtime.collectAsState
++import androidx.compose.runtime.getValue
++import androidx.compose.runtime.mutableStateOf
++import androidx.compose.runtime.produceState
++import androidx.compose.runtime.remember
++import androidx.compose.runtime.saveable.rememberSaveable
++import androidx.compose.runtime.setValue
++import androidx.compose.ui.Alignment
++import androidx.compose.ui.Modifier
++import androidx.compose.ui.graphics.Color
++import androidx.compose.ui.text.style.TextOverflow
++import androidx.compose.ui.unit.dp
++import cafe.adriel.voyager.core.model.rememberScreenModel
++import cafe.adriel.voyager.navigator.LocalNavigator
++import cafe.adriel.voyager.navigator.currentOrThrow
++import eu.kanade.presentation.components.AppBar
++import eu.kanade.presentation.util.Screen
++import ibeezx.komikku.linking.BottomButton
++import ibeezx.komikku.linking.Cover
++import tachiyomi.domain.manga.interactor.GetManga
++import tachiyomi.domain.manga.model.Manga
++import tachiyomi.domain.manga.model.asMangaCover
++import tachiyomi.i18n.MR
++import tachiyomi.i18n.kmk.KMR
++import tachiyomi.presentation.core.components.material.Scaffold
++import tachiyomi.presentation.core.i18n.stringResource
++import tachiyomi.presentation.core.screens.LoadingScreen
++import uy.kohesive.injekt.Injekt
++import uy.kohesive.injekt.api.get
++
++private enum class MigrationFilter { READY, CHOOSE, NOT_FOUND, DONE }
++
++/** Moves many library entries to other sources: scan, check the replacements, confirm. */
++class BulkMigrationScreen : Screen() {
++
++    @Composable
++    override fun Content() {
++        val navigator = LocalNavigator.currentOrThrow
++        val screenModel = rememberScreenModel { BulkMigrationScreenModel() }
++        val state by screenModel.state.collectAsState()
++
++        Scaffold(
++            topBar = { scrollBehavior ->
++                AppBar(
++                    title = stringResource(KMR.strings.migrate_bulk_title),
++                    navigateUp = navigator::pop,
++                    scrollBehavior = scrollBehavior,
++                )
++            },
++        ) { contentPadding ->
++            val session = state.session
++            when {
++                state.isLoading -> LoadingScreen(Modifier.padding(contentPadding))
++                session == null -> Setup(state, screenModel, contentPadding)
++                else -> Review(state, session, screenModel, contentPadding)
++            }
++        }
++
++        state.picker?.let { Picker(it, screenModel) }
++    }
++}
++
++@Composable
++private fun Setup(
++    state: BulkMigrationScreenModel.State,
++    model: BulkMigrationScreenModel,
++    contentPadding: PaddingValues,
++) {
++    Column(Modifier.fillMaxSize().padding(contentPadding)) {
++        LazyColumn(Modifier.weight(1f)) {
++            item { Heading(stringResource(KMR.strings.migrate_bulk_intro)) }
++            item { Heading(stringResource(KMR.strings.migrate_bulk_from), isTitle = true) }
++            items(state.origins, key = { "from-${it.id}" }) { origin ->
++                CheckRow(
++                    text = origin.name,
++                    detail = stringResource(KMR.strings.link_titles, origin.count),
++                    checked = origin.id in state.checkedOrigins,
++                    onClick = { model.toggleOrigin(origin.id) },
++                )
++            }
++            item {
++                Heading(stringResource(KMR.strings.migrate_bulk_to, MAX_TARGET_SOURCES), isTitle = true)
++            }
++            items(state.targets, key = { "to-${it.id}" }) { target ->
++                CheckRow(
++                    text = target.name,
++                    detail = null,
++                    checked = target.id in state.checkedTargets,
++                    onClick = { model.toggleTarget(target.id) },
++                )
++            }
++        }
++        BottomButton(
++            text = stringResource(KMR.strings.migrate_bulk_scan),
++            enabled = state.checkedOrigins.isNotEmpty() && state.checkedTargets.isNotEmpty() && !state.isRunning,
++            onClick = model::scan,
++        )
++    }
++}
++
++@Composable
++private fun Heading(text: String, isTitle: Boolean = false) {
++    Text(
++        text = text,
++        style = if (isTitle) MaterialTheme.typography.titleMedium else MaterialTheme.typography.bodyMedium,
++        color = if (isTitle) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
++        modifier = Modifier.padding(16.dp),
++    )
++}
++
++@Composable
++private fun CheckRow(text: String, detail: String?, checked: Boolean, onClick: () -> Unit) {
++    ListItem(
++        headlineContent = { Text(text) },
++        supportingContent = detail?.let { { Text(it) } },
++        trailingContent = { Checkbox(checked = checked, onCheckedChange = null) },
++        colors = ListItemDefaults.colors(containerColor = Color.Transparent),
++        modifier = Modifier.clickable(onClick = onClick),
++    )
++}
++
++@Composable
++private fun Review(
++    state: BulkMigrationScreenModel.State,
++    session: MigrationSession,
++    model: BulkMigrationScreenModel,
++    contentPadding: PaddingValues,
++) {
++    var filter by rememberSaveable { mutableStateOf(MigrationFilter.READY) }
++    var confirm by rememberSaveable { mutableStateOf(false) }
++    val groups = remember(session) {
++        session.items.filter { it.status != MigrationStatus.PENDING }
++            .groupBy {
++                when (it.status) {
++                    MigrationStatus.READY -> MigrationFilter.READY
++                    MigrationStatus.REVIEW -> MigrationFilter.CHOOSE
++                    MigrationStatus.DONE -> MigrationFilter.DONE
++                    else -> MigrationFilter.NOT_FOUND
++                }
++            }
++            .mapValues { (_, items) -> items.sortedByDescending { it.status == MigrationStatus.ERROR } }
++    }
++    val pending = session.items.count { it.status == MigrationStatus.PENDING }
++    val selected = groups[MigrationFilter.READY].orEmpty().count { it.selected }
++    val shown = groups[filter].orEmpty()
++
++    Column(Modifier.fillMaxSize().padding(contentPadding)) {
++        if (state.isRunning) {
++            LinearProgressIndicator(Modifier.fillMaxWidth().padding(horizontal = 16.dp))
++        }
++        Row(Modifier.padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
++            Text(
++                text = stringResource(KMR.strings.link_progress, session.items.size - pending, session.items.size),
++                style = MaterialTheme.typography.bodyMedium,
++                modifier = Modifier.weight(1f),
++            )
++            when {
++                state.isRunning -> TextButton(onClick = model::stop) {
++                    Text(stringResource(KMR.strings.link_stop))
++                }
++                pending > 0 -> TextButton(onClick = { model.start(BulkMigrationJob.Mode.SCAN) }) {
++                    Text(stringResource(KMR.strings.link_resume))
++                }
++            }
++            TextButton(onClick = model::reset) { Text(stringResource(KMR.strings.link_restart)) }
++        }
++        Row(
++            modifier = Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = 16.dp),
++            horizontalArrangement = Arrangement.spacedBy(8.dp),
++        ) {
++            MigrationFilter.entries.forEach { entry ->
++                val label = when (entry) {
++                    MigrationFilter.READY -> KMR.strings.link_ready
++                    MigrationFilter.CHOOSE -> KMR.strings.link_to_choose
++                    MigrationFilter.NOT_FOUND -> KMR.strings.link_no_results
++                    MigrationFilter.DONE -> KMR.strings.migrate_bulk_done
++                }
++                FilterChip(
++                    selected = filter == entry,
++                    onClick = { filter = entry },
++                    label = { Text("${stringResource(label)} (${groups[entry].orEmpty().size})") },
++                )
++            }
++        }
++        if (filter == MigrationFilter.NOT_FOUND && !state.isRunning && shown.isNotEmpty()) {
++            val failed = shown.count { it.status == MigrationStatus.ERROR }
++            if (failed > 0) {
++                Text(
++                    text = stringResource(KMR.strings.link_failed_count, failed, shown.size - failed),
++                    style = MaterialTheme.typography.bodySmall,
++                    modifier = Modifier.padding(horizontal = 16.dp),
++                )
++            }
++            TextButton(onClick = model::retryNotFound, modifier = Modifier.padding(horizontal = 8.dp)) {
++                Text(stringResource(KMR.strings.link_retry))
++            }
++        }
++        LazyColumn(Modifier.weight(1f), contentPadding = PaddingValues(vertical = 8.dp)) {
++            items(shown, key = { it.mangaId }) { item ->
++                ListItem(
++                    leadingContent = { MangaThumbnail(item.mangaId) },
++                    headlineContent = { Text(item.title, maxLines = 2, overflow = TextOverflow.Ellipsis) },
++                    supportingContent = { ItemDetail(item) },
++                    trailingContent = if (item.status == MigrationStatus.READY) {
++                        { Checkbox(checked = item.selected, onCheckedChange = { model.toggle(item) }) }
++                    } else {
++                        null
++                    },
++                    colors = ListItemDefaults.colors(containerColor = Color.Transparent),
++                    modifier = Modifier.clickable(
++                        enabled = item.status != MigrationStatus.DONE && !state.isRunning,
++                    ) { model.openPicker(item) },
++                )
++            }
++        }
++        BottomButton(
++            text = stringResource(KMR.strings.migrate_bulk_selected, selected),
++            enabled = selected > 0 && !state.isRunning,
++            onClick = { confirm = true },
++        )
++    }
++
++    if (confirm) {
++        fun run(mode: BulkMigrationJob.Mode) {
++            confirm = false
++            model.start(mode)
++        }
++        AlertDialog(
++            onDismissRequest = { confirm = false },
++            title = { Text(stringResource(KMR.strings.migrate_bulk_selected, selected)) },
++            text = { Text(stringResource(KMR.strings.migrate_bulk_confirm)) },
++            confirmButton = {
++                TextButton(onClick = { run(BulkMigrationJob.Mode.MIGRATE) }) {
++                    Text(stringResource(KMR.strings.migrate_bulk_replace))
++                }
++                TextButton(onClick = { run(BulkMigrationJob.Mode.COPY) }) {
++                    Text(stringResource(KMR.strings.migrate_bulk_copy))
++                }
++            },
++            dismissButton = {
++                TextButton(onClick = { confirm = false }) { Text(stringResource(MR.strings.action_cancel)) }
++            },
++        )
++    }
++}
++
++@Composable
++private fun ItemDetail(item: MigrationItem) {
++    val candidate = item.candidate
++    Column {
++        Text(item.sourceName, maxLines = 1, overflow = TextOverflow.Ellipsis)
++        if (candidate != null) {
++            CandidateDetail(candidate, item.latest)
++        } else {
++            val best = item.options.maxOfOrNull { it.latest } ?: 0.0
++            Text(
++                when (item.status) {
++                    MigrationStatus.NOT_FOUND -> stringResource(KMR.strings.link_not_found)
++                    MigrationStatus.ERROR -> stringResource(KMR.strings.link_error)
++                    else -> stringResource(KMR.strings.link_options, item.options.size)
++                },
++            )
++            if (item.status == MigrationStatus.REVIEW && best < item.latest) {
++                Text(
++                    text = stringResource(KMR.strings.migrate_bulk_none_reaches, item.latest.chapterText()),
++                    color = MaterialTheme.colorScheme.error,
++                )
++            }
++        }
++    }
++}
++
++@Composable
++private fun CandidateDetail(candidate: MigrationCandidate, currentLatest: Double) {
++    Column {
++        Text(
++            text = stringResource(
++                KMR.strings.migrate_bulk_candidate,
++                candidate.sourceName,
++                candidate.chapters,
++                candidate.latest.chapterText(),
++            ),
++        )
++        if (candidate.latest < currentLatest) {
++            Text(
++                text = stringResource(KMR.strings.migrate_bulk_loses, currentLatest.chapterText()),
++                color = MaterialTheme.colorScheme.error,
++            )
++        }
++        if (candidate.inLibrary) {
++            Text(stringResource(KMR.strings.migrate_bulk_in_library), color = MaterialTheme.colorScheme.error)
++        }
++    }
++}
++
++private fun Double.chapterText() = toString().removeSuffix(".0")
++
++/** Loaded from the database, so the image is requested with the headers of its source. */
++@Composable
++private fun MangaThumbnail(mangaId: Long) {
++    val manga by produceState<Manga?>(initialValue = null, mangaId) {
++        value = Injekt.get<GetManga>().await(mangaId)
++    }
++    Cover(manga?.asMangaCover())
++}
++
++@OptIn(ExperimentalMaterial3Api::class)
++@Composable
++private fun Picker(picker: BulkMigrationScreenModel.Picker, model: BulkMigrationScreenModel) {
++    var query by rememberSaveable(picker.item.mangaId) { mutableStateOf(picker.item.title) }
++    ModalBottomSheet(onDismissRequest = model::closePicker) {
++        OutlinedTextField(
++            value = query,
++            onValueChange = { query = it },
++            singleLine = true,
++            trailingIcon = {
++                TextButton(onClick = { model.search(query) }) { Text(stringResource(MR.strings.action_search)) }
++            },
++            modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
++        )
++        if (picker.isSearching) LinearProgressIndicator(Modifier.fillMaxWidth().padding(16.dp))
++        LazyColumn(contentPadding = PaddingValues(vertical = 8.dp)) {
++            items(picker.options, key = { it.mangaId }) { option ->
++                ListItem(
++                    leadingContent = { MangaThumbnail(option.mangaId) },
++                    headlineContent = { Text(option.title, maxLines = 2, overflow = TextOverflow.Ellipsis) },
++                    supportingContent = { CandidateDetail(option, picker.item.latest) },
++                    colors = ListItemDefaults.colors(containerColor = Color.Transparent),
++                    modifier = Modifier.clickable { model.pick(option) },
++                )
++            }
++        }
++    }
++}
+diff --git a/app/src/main/java/ibeezx/komikku/migration/BulkMigrationScreenModel.kt b/app/src/main/java/ibeezx/komikku/migration/BulkMigrationScreenModel.kt
+new file mode 100644
+index 000000000..775842e6f
+--- /dev/null
++++ b/app/src/main/java/ibeezx/komikku/migration/BulkMigrationScreenModel.kt
+@@ -0,0 +1,177 @@
++package ibeezx.komikku.migration
++
++import android.app.Application
++import androidx.compose.runtime.Immutable
++import cafe.adriel.voyager.core.model.StateScreenModel
++import cafe.adriel.voyager.core.model.screenModelScope
++import eu.kanade.domain.source.service.SourcePreferences
++import eu.kanade.tachiyomi.source.Source
++import exh.log.xLogE
++import exh.source.MERGED_SOURCE_ID
++import kotlinx.coroutines.CancellationException
++import kotlinx.coroutines.Job
++import kotlinx.coroutines.flow.collectLatest
++import kotlinx.coroutines.flow.update
++import tachiyomi.core.common.util.lang.launchIO
++import tachiyomi.domain.manga.interactor.GetLibraryManga
++import tachiyomi.domain.manga.model.Manga
++import tachiyomi.domain.source.service.SourceManager
++import uy.kohesive.injekt.Injekt
++import uy.kohesive.injekt.api.get
++
++/** More sources mean many more requests for every title. */
++const val MAX_TARGET_SOURCES = 5
++
++class BulkMigrationScreenModel(
++    private val application: Application = Injekt.get(),
++    private val sourcePreferences: SourcePreferences = Injekt.get(),
++    private val sourceManager: SourceManager = Injekt.get(),
++    private val getLibraryManga: GetLibraryManga = Injekt.get(),
++) : StateScreenModel<BulkMigrationScreenModel.State>(State()) {
++
++    private var library: List<Manga> = emptyList()
++    private var searchJob: Job? = null
++    private val finder = ReplacementFinder()
++
++    init {
++        screenModelScope.launchIO {
++            library = getLibraryManga.await().map { it.manga }.distinctBy { it.id }
++            val origins = library.filter { it.source != MERGED_SOURCE_ID }
++                .groupBy { it.source }
++                .map { (id, mangas) -> Origin(id, sourceManager.getOrStub(id).name, mangas.size) }
++                .sortedBy { it.name.lowercase() }
++
++            val languages = sourcePreferences.enabledLanguages.get()
++            val disabled = sourcePreferences.disabledSources.get()
++            val preferred = sourcePreferences.migrationSources.get()
++            val targets = sourceManager.getVisibleSources()
++                .filter { it.id != 0L && it.lang in languages && it.id.toString() !in disabled }
++                .sortedWith(
++                    compareBy<Source> { preferred.indexOf(it.id).takeIf { index -> index >= 0 } ?: Int.MAX_VALUE }
++                        .thenBy { it.name.lowercase() },
++                )
++                .map { Target(it.id, "${it.name} (${it.lang})") }
++
++            mutableState.update {
++                it.copy(
++                    isLoading = false,
++                    origins = origins,
++                    targets = targets,
++                    checkedTargets = targets.filter { target -> target.id in preferred }
++                        .take(MAX_TARGET_SOURCES)
++                        .map { target -> target.id }
++                        .toSet(),
++                )
++            }
++            MigrationStore.session.collectLatest { session -> mutableState.update { it.copy(session = session) } }
++        }
++        screenModelScope.launchIO {
++            BulkMigrationJob.isRunning(application).collectLatest { running ->
++                mutableState.update { it.copy(isRunning = running) }
++            }
++        }
++    }
++
++    fun toggleOrigin(id: Long) = mutableState.update {
++        it.copy(checkedOrigins = if (id in it.checkedOrigins) it.checkedOrigins - id else it.checkedOrigins + id)
++    }
++
++    fun toggleTarget(id: Long) = mutableState.update {
++        when {
++            id in it.checkedTargets -> it.copy(checkedTargets = it.checkedTargets - id)
++            it.checkedTargets.size < MAX_TARGET_SOURCES -> it.copy(checkedTargets = it.checkedTargets + id)
++            else -> it
++        }
++    }
++
++    fun scan() {
++        val origins = state.value.checkedOrigins
++        // Kept in the order of the list, which follows the preferred migration sources
++        val targets = state.value.targets.map { it.id }.filter { it in state.value.checkedTargets }
++        screenModelScope.launchIO {
++            val items = library.filter { it.source in origins }
++                .map { MigrationItem(it.id, it.title, sourceManager.getOrStub(it.source).name) }
++            MigrationStore.replace(MigrationSession(targets, items))
++            start(BulkMigrationJob.Mode.SCAN)
++        }
++    }
++
++    fun start(mode: BulkMigrationJob.Mode) = BulkMigrationJob.start(application, mode)
++
++    fun stop() = BulkMigrationJob.stop(application)
++
++    fun reset() {
++        stop()
++        MigrationStore.replace(null)
++    }
++
++    fun retryNotFound() {
++        val session = state.value.session ?: return
++        val items = session.items.map {
++            if (it.status == MigrationStatus.NOT_FOUND || it.status == MigrationStatus.ERROR) {
++                it.copy(status = MigrationStatus.PENDING)
++            } else {
++                it
++            }
++        }
++        MigrationStore.replace(session.copy(items = items))
++        start(BulkMigrationJob.Mode.SCAN)
++    }
++
++    fun toggle(item: MigrationItem) =
++        MigrationStore.updateItem(item.mangaId) { it.copy(selected = !it.selected) }
++
++    fun openPicker(item: MigrationItem) = mutableState.update { it.copy(picker = Picker(item, item.options)) }
++
++    fun closePicker() {
++        searchJob?.cancel()
++        mutableState.update { it.copy(picker = null) }
++    }
++
++    fun search(query: String) {
++        val targets = state.value.session?.targetSources ?: return
++        val item = state.value.picker?.item ?: return
++        searchJob?.cancel()
++        mutableState.update { it.copy(picker = Picker(item, emptyList(), isSearching = true)) }
++        searchJob = screenModelScope.launchIO {
++            val options = try {
++                finder.find(item.mangaId, targets, query).options
++            } catch (e: CancellationException) {
++                throw e
++            } catch (e: Exception) {
++                xLogE("Migration search failed", e)
++                emptyList()
++            }
++            mutableState.update { it.copy(picker = it.picker?.copy(options = options, isSearching = false)) }
++        }
++    }
++
++    fun pick(candidate: MigrationCandidate) {
++        val item = state.value.picker?.item ?: return
++        MigrationStore.updateItem(item.mangaId) {
++            it.copy(status = MigrationStatus.READY, candidate = candidate, selected = true)
++        }
++        closePicker()
++    }
++
++    @Immutable
++    data class Origin(val id: Long, val name: String, val count: Int)
++
++    @Immutable
++    data class Target(val id: Long, val name: String)
++
++    @Immutable
++    data class Picker(val item: MigrationItem, val options: List<MigrationCandidate>, val isSearching: Boolean = false)
++
++    @Immutable
++    data class State(
++        val isLoading: Boolean = true,
++        val isRunning: Boolean = false,
++        val origins: List<Origin> = emptyList(),
++        val targets: List<Target> = emptyList(),
++        val checkedOrigins: Set<Long> = emptySet(),
++        val checkedTargets: Set<Long> = emptySet(),
++        val session: MigrationSession? = null,
++        val picker: Picker? = null,
++    )
++}
+diff --git a/app/src/main/java/ibeezx/komikku/migration/MigrationStore.kt b/app/src/main/java/ibeezx/komikku/migration/MigrationStore.kt
+new file mode 100644
+index 000000000..97dd6956e
+--- /dev/null
++++ b/app/src/main/java/ibeezx/komikku/migration/MigrationStore.kt
+@@ -0,0 +1,83 @@
++package ibeezx.komikku.migration
++
++import android.app.Application
++import exh.log.xLogE
++import kotlinx.coroutines.flow.MutableStateFlow
++import kotlinx.coroutines.flow.StateFlow
++import kotlinx.coroutines.flow.asStateFlow
++import kotlinx.serialization.Serializable
++import kotlinx.serialization.json.Json
++import uy.kohesive.injekt.Injekt
++import uy.kohesive.injekt.api.get
++import java.io.File
++
++enum class MigrationStatus { PENDING, READY, REVIEW, NOT_FOUND, ERROR, DONE }
++
++/** A possible replacement, already saved in the database with its chapters. */
++@Serializable
++data class MigrationCandidate(
++    val mangaId: Long,
++    val sourceName: String,
++    val title: String,
++    val chapters: Int,
++    val latest: Double,
++    val inLibrary: Boolean,
++)
++
++@Serializable
++data class MigrationItem(
++    val mangaId: Long,
++    val title: String,
++    val sourceName: String,
++    /** Highest chapter the current source has: a replacement below it loses chapters. */
++    val latest: Double = 0.0,
++    val status: MigrationStatus = MigrationStatus.PENDING,
++    val candidate: MigrationCandidate? = null,
++    val options: List<MigrationCandidate> = emptyList(),
++    val selected: Boolean = false,
++)
++
++@Serializable
++data class MigrationSession(val targetSources: List<Long>, val items: List<MigrationItem>)
++
++/** Shared by the job and the screen, and written to disk so the progress survives closing the app. */
++object MigrationStore {
++    private val json: Json by lazy { Injekt.get<Json>() }
++    private val file: File by lazy { File(Injekt.get<Application>().filesDir, "bulk_migration.json") }
++    private val state by lazy { MutableStateFlow(read()) }
++
++    val session: StateFlow<MigrationSession?> get() = state.asStateFlow()
++
++    @Synchronized
++    fun replace(session: MigrationSession?) {
++        state.value = session
++        write(session)
++    }
++
++    @Synchronized
++    fun updateItem(mangaId: Long, transform: (MigrationItem) -> MigrationItem) {
++        val current = state.value ?: return
++        replace(current.copy(items = current.items.map { if (it.mangaId == mangaId) transform(it) else it }))
++    }
++
++    private fun read(): MigrationSession? = try {
++        if (file.exists()) json.decodeFromString<MigrationSession>(file.readText()) else null
++    } catch (e: Exception) {
++        xLogE("Could not read the migration session", e)
++        null
++    }
++
++    private fun write(session: MigrationSession?) {
++        try {
++            if (session == null) {
++                file.delete()
++                return
++            }
++            val temporary = File(file.path + ".tmp")
++            temporary.writeText(json.encodeToString(session))
++            temporary.renameTo(file)
++        } catch (e: Exception) {
++            xLogE("Could not save the migration session", e)
++        }
++    }
++}
+diff --git a/app/src/main/java/ibeezx/komikku/migration/ReplacementFinder.kt b/app/src/main/java/ibeezx/komikku/migration/ReplacementFinder.kt
+new file mode 100644
+index 000000000..d713a936a
+--- /dev/null
++++ b/app/src/main/java/ibeezx/komikku/migration/ReplacementFinder.kt
+@@ -0,0 +1,146 @@
++package ibeezx.komikku.migration
++
++import eu.kanade.tachiyomi.source.Source
++import eu.kanade.tachiyomi.source.model.SManga
++import exh.log.xLogW
++import ibeezx.komikku.track.TrackerTitleSearch
++import ibeezx.komikku.track.alternativeTitles
++import ibeezx.komikku.track.cleanTitle
++import ibeezx.komikku.track.exactTitle
++import ibeezx.komikku.track.sameTitle
++import kotlinx.coroutines.CancellationException
++import kotlinx.coroutines.withTimeoutOrNull
++import mihon.domain.manga.model.toDomainManga
++import mihon.domain.source.interactor.UpdateMangaFromRemote
++import tachiyomi.domain.chapter.interactor.GetChaptersByMangaId
++import tachiyomi.domain.manga.interactor.GetManga
++import tachiyomi.domain.manga.interactor.NetworkToLocalManga
++import tachiyomi.domain.manga.model.Manga
++import tachiyomi.domain.source.service.SourceManager
++import tachiyomi.domain.track.interactor.GetTracks
++import uy.kohesive.injekt.Injekt
++import uy.kohesive.injekt.api.get
++import java.io.IOException
++import kotlin.time.Duration.Companion.seconds
++
++private const val MAX_NAMES = 4
++private const val MAX_SIMILAR = 3
++private const val MAX_STRONG = 5
++private val TIMEOUT = 30.seconds
++
++/** Looks for a manga in other sources under every name it is known by. */
++class ReplacementFinder(
++    private val sourceManager: SourceManager = Injekt.get(),
++    private val getManga: GetManga = Injekt.get(),
++    private val getTracks: GetTracks = Injekt.get(),
++    private val getChapters: GetChaptersByMangaId = Injekt.get(),
++    private val networkToLocalManga: NetworkToLocalManga = Injekt.get(),
++    private val updateMangaFromRemote: UpdateMangaFromRemote = Injekt.get(),
++) {
++    private val titleSearch = TrackerTitleSearch()
++
++    class Result(val options: List<MigrationCandidate>, val safe: MigrationCandidate?, val latest: Double)
++
++    private class Found(val source: Source, val manga: SManga, val isStrong: Boolean)
++
++    /** [typed] is a name written by hand, which replaces the known ones. */
++    suspend fun find(mangaId: Long, targets: List<Long>, typed: String? = null): Result {
++        val manga = getManga.await(mangaId) ?: return Result(emptyList(), null, 0.0)
++        val latest = getChapters.await(mangaId).maxOfOrNull { it.chapterNumber } ?: 0.0
++        val sources = targets.mapNotNull { sourceManager.get(it) }
++
++        val names = if (typed != null) {
++            listOf(typed)
++        } else {
++            // A linked tracker already knows the series by its original or English name
++            val tracked = getTracks.await(mangaId).map { it.title }
++            (listOf(cleanTitle(manga.title)) + tracked + alternativeTitles(manga.description))
++                .filter { it.isNotBlank() }
++                .distinctBy { it.lowercase() }
++                .take(MAX_NAMES)
++        }
++
++        var failures = 0
++        var searches = 0
++        val found = mutableListOf<Found>()
++
++        suspend fun searchIn(source: Source, queries: List<String>, known: List<String>) {
++            for (query in queries) {
++                searches++
++                val results = guard("search ${source.name}") {
++                    source.getSearchManga(1, query, source.getFilterList()).mangas
++                }
++                if (results == null) {
++                    failures++
++                    continue
++                }
++                val others = results.filterNot { source.id == manga.source && it.url == manga.url }
++                val strong = others.firstOrNull { result -> known.any { sameTitle(result.title, it) } }
++                if (strong != null) {
++                    found += Found(source, strong, true)
++                    return
++                }
++                others.firstOrNull()?.let { found += Found(source, it, false) }
++            }
++        }
++
++        sources.forEach { searchIn(it, names, names) }
++
++        var allNames = names
++        // Only when nothing matched, to spare requests
++        if (typed == null && found.none { it.isStrong }) {
++            val more = titleSearch.knownTitles(cleanTitle(manga.title))
++                .filterNot { extra -> names.any { it.equals(extra, ignoreCase = true) } }
++                .take(MAX_NAMES)
++            if (more.isNotEmpty()) {
++                allNames = names + more
++                sources.forEach { searchIn(it, more, allNames) }
++            }
++        }
++
++        if (found.isEmpty() && searches > 0 && failures == searches) throw IOException("Every source failed")
++
++        val unique = found.distinctBy { it.source.id to it.manga.url }
++        val chosen = unique.filter { it.isStrong }.take(MAX_STRONG) +
++            unique.filterNot { it.isStrong }.take(MAX_SIMILAR)
++        val options = chosen.mapNotNull { guard("chapters ${it.source.name}") { it.toCandidate() } }
++            .sortedWith(
++                compareByDescending<MigrationCandidate> { option -> allNames.any { exactTitle(option.title, it) } }
++                    .thenByDescending { it.latest },
++            )
++
++        // Safe to tick alone: same name, loses no chapter and is not already in the library
++        val safe = options.firstOrNull { option ->
++            option.chapters > 0 && option.latest >= latest && !option.inLibrary &&
++                allNames.any { exactTitle(option.title, it) }
++        }
++        return Result(options, safe, latest)
++    }
++
++    private suspend fun Found.toCandidate(): MigrationCandidate {
++        val local: Manga = networkToLocalManga(manga.toDomainManga(source.id))
++        // A source that lists no chapters is still shown, with zero
++        guard("update ${source.name}") {
++            updateMangaFromRemote(local, fetchChapters = true).getOrThrow()
++        }
++        val chapters = getChapters.await(local.id)
++        return MigrationCandidate(
++            mangaId = local.id,
++            sourceName = source.name,
++            title = local.title,
++            chapters = chapters.size,
++            latest = chapters.maxOfOrNull { it.chapterNumber } ?: 0.0,
++            inLibrary = local.favorite,
++        )
++    }
++
++    /** Null when it fails or takes too long. Extensions can also throw Errors. */
++    private suspend fun <T : Any> guard(what: String, block: suspend () -> T): T? = try {
++        withTimeoutOrNull(TIMEOUT) { block() }
++    } catch (e: CancellationException) {
++        throw e
++    } catch (e: Throwable) {
++        xLogW("Migration $what failed", e)
++        null
++    }
++}
+diff --git a/app/src/main/java/ibeezx/komikku/track/TrackerTitleSearch.kt b/app/src/main/java/ibeezx/komikku/track/TrackerTitleSearch.kt
+index aaaf9d5a6..f83368abe 100644
+--- a/app/src/main/java/ibeezx/komikku/track/TrackerTitleSearch.kt
++++ b/app/src/main/java/ibeezx/komikku/track/TrackerTitleSearch.kt
+@@ -30,6 +30,7 @@ private const val MANGADEX_API = "https://api.mangadex.org/manga"
+ private const val MAX_MANGADEX_QUERIES = 3
+ private const val MAX_TRACKER_QUERIES = 3
+ private const val MAX_SIMILAR = 3
++private val NAME_LANGUAGES = listOf("en", "es-la", "es", "ja-ro", "ko-ro", "zh-ro")
+ private val TIMEOUT = 15.seconds
+ 
+ /** Titles the trackers are likely to know, in this order: English, then romanized. */
+@@ -112,6 +113,13 @@ class TrackerTitleSearch(
+     private suspend fun Tracker.requireById(id: String): TrackSearch =
+         checkNotNull(searchById(id)) { "No entry for id $id" }
+ 
++    /** Other names MangaDex has for a title, to look for it in sources of another language. */
++    suspend fun knownTitles(title: String): List<String> =
++        attempt("MangaDex $title") { searchMangaDex(title) }?.value
++            ?.firstOrNull { it.isSame }
++            ?.names
++            .orEmpty()
++
+     /** [isIncomplete]: some lookup failed, so more may exist than [results] shows. */
+     class Match(val results: List<TrackSearch>, val exact: TrackSearch?, val isIncomplete: Boolean = false)
+ 
+@@ -124,6 +132,7 @@ class TrackerTitleSearch(
+         val malId: String?,
+         val isSame: Boolean,
+         val isExact: Boolean,
++        val names: List<String>,
+     ) {
+         fun idFor(tracker: Tracker): String? = when (tracker) {
+             is Anilist -> anilistId
+@@ -161,6 +170,7 @@ class TrackerTitleSearch(
+                 malId = links.field("mal").text(),
+                 isSame = titles.any { sameTitle(it.second, title) },
+                 isExact = titles.any { exactTitle(it.second, title) },
++                names = titles.filter { it.first in NAME_LANGUAGES }.map { it.second }.distinct(),
+             )
+         }
+     }
+diff --git a/i18n-kmk/src/commonMain/moko-resources/base/strings.xml b/i18n-kmk/src/commonMain/moko-resources/base/strings.xml
+index b46ffa939..50d56a258 100644
+--- a/i18n-kmk/src/commonMain/moko-resources/base/strings.xml
++++ b/i18n-kmk/src/commonMain/moko-resources/base/strings.xml
+@@ -282,4 +282,21 @@
+     <string name="link_no_results">No results</string>
+     <string name="link_options">%1$d options. Tap to choose</string>
+     <string name="link_retry">Search these again</string>
++    <string name="link_failed_count">%1$d failed, %2$d without results</string>
++    <string name="migrate_bulk_title">Bulk migration</string>
++    <string name="migrate_bulk_intro">Pick where to move from and where to. Scanning changes nothing in your library. Fewer sources mean less battery and time.</string>
++    <string name="migrate_bulk_from">Move from</string>
++    <string name="migrate_bulk_to">Search in (up to %1$d)</string>
++    <string name="migrate_bulk_scan">Search replacements</string>
++    <string name="migrate_bulk_selected">Move %1$d titles</string>
++    <string name="migrate_bulk_confirm">Migrate replaces each entry, Copy keeps the old one too. The data moved is the one set in the migration options. This cannot be undone: make a backup first.</string>
++    <string name="migrate_bulk_replace">Migrate</string>
++    <string name="migrate_bulk_copy">Copy</string>
++    <string name="migrate_bulk_done">Moved</string>
++    <string name="migrate_bulk_candidate">%1$s · %2$d chapters · up to %3$s</string>
++    <string name="migrate_bulk_loses">Loses chapters: you have up to %1$s</string>
++    <string name="migrate_bulk_none_reaches">None reaches chapter %1$s</string>
++    <string name="migrate_bulk_in_library">Already in your library</string>
++    <string name="migrate_bulk_finished">Finished. Open Bulk migration to see the result.</string>
++    <string name="migrate_bulk_stopped">Stopped after repeated errors. Open Bulk migration to continue.</string>
+ </resources>
+diff --git a/i18n-kmk/src/commonMain/moko-resources/es/strings.xml b/i18n-kmk/src/commonMain/moko-resources/es/strings.xml
+index 447e3a06d..376728d57 100644
+--- a/i18n-kmk/src/commonMain/moko-resources/es/strings.xml
++++ b/i18n-kmk/src/commonMain/moko-resources/es/strings.xml
+@@ -220,4 +220,21 @@
+     <string name="link_no_results">Sin resultados</string>
+     <string name="link_options">%1$d opciones. Toca para elegir</string>
+     <string name="link_retry">Volver a buscar estos</string>
++    <string name="link_failed_count">%1$d fallaron, %2$d sin resultados</string>
++    <string name="migrate_bulk_title">Migración en masa</string>
++    <string name="migrate_bulk_intro">Elige desde qué fuentes mover y hacia cuáles. El escaneo no cambia nada en tu biblioteca. Con menos fuentes se gasta menos batería y tiempo.</string>
++    <string name="migrate_bulk_from">Mover desde</string>
++    <string name="migrate_bulk_to">Buscar en (hasta %1$d)</string>
++    <string name="migrate_bulk_scan">Buscar reemplazos</string>
++    <string name="migrate_bulk_selected">Mover %1$d títulos</string>
++    <string name="migrate_bulk_confirm">Migrar reemplaza cada entrada, Copiar conserva también la anterior. Se traspasan los datos elegidos en las opciones de migración. No se puede deshacer: haz antes una copia de seguridad.</string>
++    <string name="migrate_bulk_replace">Migrar</string>
++    <string name="migrate_bulk_copy">Copiar</string>
++    <string name="migrate_bulk_done">Movidos</string>
++    <string name="migrate_bulk_candidate">%1$s · %2$d capítulos · hasta el %3$s</string>
++    <string name="migrate_bulk_loses">Perderías capítulos: hoy llegas al %1$s</string>
++    <string name="migrate_bulk_none_reaches">Ninguna llega al capítulo %1$s</string>
++    <string name="migrate_bulk_in_library">Ya está en tu biblioteca</string>
++    <string name="migrate_bulk_finished">Terminado. Abre Migración en masa para ver el resultado.</string>
++    <string name="migrate_bulk_stopped">Detenido tras varios errores. Abre Migración en masa para continuar.</string>
+ </resources>
