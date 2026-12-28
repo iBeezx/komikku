@@ -145,6 +145,14 @@ Severity: **race** = only under a thread-timing window, **minor** = small user i
 - **Fix:** replace the rethrow with `ensureActive()` (or `currentCoroutineContext().ensureActive()` in a plain `suspend fun`), so only the coroutine's own cancellation is rethrown and the extension's one is handled as a failure, as global search, the deep link screen and MangaDex Random do since komikku-app/komikku#2068.
 - **Not fixed in komikku-app/komikku#2068:** that PR fixes crashes; these stop an operation without crashing, mostly in upstream code, and each needs its own check of what a failure there should do.
 - **Upstream:** not fixed; `Downloader` rethrows the same way in mihon/main and SY master, and so do `MergedSource` and the merge in `MangaScreen` in SY master.
+## Global search re-sorts all results inside `mutableState.update` for every source
+
+- **Severity:** performance (only with hundreds of sources)
+- **Where:** `updateItem` and `sortComparator` in `app/src/main/java/eu/kanade/tachiyomi/ui/browse/source/globalsearch/SearchScreenModel.kt` (mihon `4c88f02646`, picked as `6e218618d2`).
+- **What happens:** each source that finishes calls `updateItem`, which adds its result to the map and sorts the whole map with `toSortedMap(sortComparator(newItems))` inside `mutableState.update`. `update` reruns its lambda whenever another thread changed the state first, so when many sources finish together every update sorts the map several times. The comparator also builds a new lowercased `"name (lang)"` string on every comparison. On a phone with hundreds of sources, a global search on "All" had up to 62 threads in `sortComparator` (nearly all of the 64 `Dispatchers.IO` threads, which every other IO task in the app shares) and the app at 700–880% CPU. The main thread, recomposing the result list (`CompositionImpl.applyChanges`), then missed the 10-second input deadline: the app hit an ANR when the screen turned off mid-search and Android killed it. Before `6e218618d2`, `updateItem` called `updateItems(state.value.items + (source to result))`, which sorted outside the `update` lambda but could drop a result written in between.
+- **How to hit it:** install a few hundred sources and run a global search with the "All" filter.
+- **Fix:** sort once per result without retries: serialize the updates (a `Mutex` around the `update`, or send results through a channel to one collector), and compare by keys computed once per source (`name.lowercase()` and the pinned flag). Alternatively keep the map unsorted in the state and sort it once where the UI reads it.
+- **Upstream:** not fixed; mihon/main's `SearchViewModel` has the same `updateItem`.
 
 ## Sync can take an entry's library state from a stale time after migration 49
 
