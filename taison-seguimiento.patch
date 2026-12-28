@@ -197,10 +197,10 @@ index 1681b053b..8563de4fe 100644
                      }
 diff --git a/app/src/main/java/ibeezx/komikku/linking/LibraryLinkJob.kt b/app/src/main/java/ibeezx/komikku/linking/LibraryLinkJob.kt
 new file mode 100644
-index 000000000..8cb760eb6
+index 000000000..2d99bb5cd
 --- /dev/null
 +++ b/app/src/main/java/ibeezx/komikku/linking/LibraryLinkJob.kt
-@@ -0,0 +1,172 @@
+@@ -0,0 +1,181 @@
 +package ibeezx.komikku.linking
 +
 +import android.app.PendingIntent
@@ -232,9 +232,11 @@ index 000000000..8cb760eb6
 +import kotlinx.coroutines.flow.map
 +import tachiyomi.core.common.i18n.stringResource
 +import tachiyomi.domain.manga.interactor.GetManga
++import tachiyomi.domain.track.interactor.GetTracks
 +import tachiyomi.i18n.kmk.KMR
 +import uy.kohesive.injekt.Injekt
 +import uy.kohesive.injekt.api.get
++import java.io.IOException
 +import kotlin.time.Duration.Companion.seconds
 +
 +private const val WORK_NAME = "LibraryLinkJob"
@@ -260,8 +262,13 @@ index 000000000..8cb760eb6
 +
 +        setForegroundSafely()
 +
++        // Linked meanwhile, from here or from the manga page: nothing to search, and a choice
++        // made by hand must not be overwritten
++        val tracked = Injekt.get<GetTracks>().await(session.items.map { it.mangaId })
 +        val queue = session.items.filter {
-+            if (link) {
++            if (tracked[it.mangaId].orEmpty().any { track -> track.trackerId == session.trackerId }) {
++                false
++            } else if (link) {
 +                it.status == LinkStatus.READY && it.selected
 +            } else {
 +                it.status == LinkStatus.PENDING || it.status == LinkStatus.ERROR
@@ -296,6 +303,8 @@ index 000000000..8cb760eb6
 +    private suspend fun scanOne(titleSearch: TrackerTitleSearch, tracker: Tracker, item: LinkItem) {
 +        val description = Injekt.get<GetManga>().await(item.mangaId)?.description
 +        val match = titleSearch.find(tracker, item.title, description)
++        // Thrown so it is retried after a pause, and shows as an error if it fails again
++        if (match.results.isEmpty() && match.isIncomplete) throw IOException("Title lookups failed")
 +        val exact = match.exact?.toCandidate()
 +        LinkStore.updateItem(item.mangaId) {
 +            it.copy(
@@ -375,13 +384,14 @@ index 000000000..8cb760eb6
 +}
 diff --git a/app/src/main/java/ibeezx/komikku/linking/LibraryLinkScreen.kt b/app/src/main/java/ibeezx/komikku/linking/LibraryLinkScreen.kt
 new file mode 100644
-index 000000000..73ad47ec7
+index 000000000..ca1c55bd4
 --- /dev/null
 +++ b/app/src/main/java/ibeezx/komikku/linking/LibraryLinkScreen.kt
-@@ -0,0 +1,306 @@
+@@ -0,0 +1,341 @@
 +package ibeezx.komikku.linking
 +
 +import androidx.compose.foundation.clickable
++import androidx.compose.foundation.horizontalScroll
 +import androidx.compose.foundation.layout.Arrangement
 +import androidx.compose.foundation.layout.Column
 +import androidx.compose.foundation.layout.PaddingValues
@@ -431,6 +441,7 @@ index 000000000..73ad47ec7
 +import eu.kanade.presentation.components.AppBar
 +import eu.kanade.presentation.util.Screen
 +import ibeezx.komikku.ui.core.ForkShapes
++import tachiyomi.domain.manga.model.Manga
 +import tachiyomi.domain.manga.model.asMangaCover
 +import tachiyomi.i18n.MR
 +import tachiyomi.i18n.kmk.KMR
@@ -438,7 +449,7 @@ index 000000000..73ad47ec7
 +import tachiyomi.presentation.core.i18n.stringResource
 +import tachiyomi.presentation.core.screens.LoadingScreen
 +
-+private enum class LinkFilter { READY, REVIEW, LINKED }
++private enum class LinkFilter { READY, CHOOSE, NOT_FOUND, LINKED }
 +
 +/** Links many library titles to a tracker: scan, check the matches, confirm. */
 +class LibraryLinkScreen : Screen() {
@@ -527,17 +538,23 @@ index 000000000..73ad47ec7
 +) {
 +    var filter by rememberSaveable { mutableStateOf(LinkFilter.READY) }
 +    var confirm by rememberSaveable { mutableStateOf(false) }
-+    val groups = remember(session) {
-+        session.items.filter { it.status != LinkStatus.PENDING }.groupBy {
-+            when (it.status) {
-+                LinkStatus.READY -> LinkFilter.READY
-+                LinkStatus.LINKED -> LinkFilter.LINKED
-+                else -> LinkFilter.REVIEW
++    // A title linked from its own page in the meantime no longer needs anything here
++    val linkedIds = remember(state.linked) { state.linked.map { it.mangaId }.toSet() }
++    val groups = remember(session, linkedIds) {
++        session.items
++            .filter {
++                it.status != LinkStatus.PENDING && it.status != LinkStatus.LINKED && it.mangaId !in linkedIds
 +            }
-+        }
++            .groupBy {
++                when (it.status) {
++                    LinkStatus.READY -> LinkFilter.READY
++                    LinkStatus.REVIEW -> LinkFilter.CHOOSE
++                    else -> LinkFilter.NOT_FOUND
++                }
++            }
 +    }
 +    val pending = session.items.count { it.status == LinkStatus.PENDING }
-+    val selected = session.items.count { it.status == LinkStatus.READY && it.selected }
++    val selected = groups[LinkFilter.READY].orEmpty().count { it.selected }
 +
 +    Column(Modifier.fillMaxSize().padding(contentPadding)) {
 +        if (state.isRunning) {
@@ -563,45 +580,54 @@ index 000000000..73ad47ec7
 +            }
 +            TextButton(onClick = model::reset) { Text(stringResource(KMR.strings.link_restart)) }
 +        }
-+        Row(Modifier.padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
++        Row(
++            modifier = Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = 16.dp),
++            horizontalArrangement = Arrangement.spacedBy(8.dp),
++        ) {
 +            LinkFilter.entries.forEach { entry ->
 +                val label = when (entry) {
 +                    LinkFilter.READY -> KMR.strings.link_ready
-+                    LinkFilter.REVIEW -> KMR.strings.link_review
++                    LinkFilter.CHOOSE -> KMR.strings.link_to_choose
++                    LinkFilter.NOT_FOUND -> KMR.strings.link_no_results
 +                    LinkFilter.LINKED -> KMR.strings.link_linked
 +                }
++                val count = if (entry == LinkFilter.LINKED) state.linked.size else groups[entry].orEmpty().size
 +                FilterChip(
 +                    selected = filter == entry,
 +                    onClick = { filter = entry },
-+                    label = { Text("${stringResource(label)} (${groups[entry].orEmpty().size})") },
++                    label = { Text("${stringResource(label)} ($count)") },
 +                )
 +            }
 +        }
++        if (filter == LinkFilter.NOT_FOUND && !state.isRunning && groups[filter].orEmpty().isNotEmpty()) {
++            TextButton(onClick = model::retryNotFound, modifier = Modifier.padding(horizontal = 8.dp)) {
++                Text(stringResource(KMR.strings.link_retry))
++            }
++        }
 +        LazyColumn(Modifier.weight(1f), contentPadding = PaddingValues(vertical = 8.dp)) {
-+            items(groups[filter].orEmpty(), key = { it.mangaId }) { item ->
-+                ListItem(
-+                    leadingContent = { Cover(state.mangas[item.mangaId]?.asMangaCover()) },
-+                    headlineContent = { Text(item.title, maxLines = 2, overflow = TextOverflow.Ellipsis) },
-+                    supportingContent = {
-+                        val match = item.candidate?.title ?: stringResource(
-+                            when (item.status) {
-+                                LinkStatus.NOT_FOUND -> KMR.strings.link_not_found
-+                                LinkStatus.ERROR -> KMR.strings.link_error
-+                                else -> KMR.strings.link_choose
-+                            },
-+                        )
-+                        Text("→ $match", maxLines = 2, overflow = TextOverflow.Ellipsis)
-+                    },
-+                    trailingContent = if (item.status == LinkStatus.READY) {
-+                        { Checkbox(checked = item.selected, onCheckedChange = { model.toggle(item) }) }
-+                    } else {
-+                        null
-+                    },
-+                    colors = ListItemDefaults.colors(containerColor = Color.Transparent),
-+                    modifier = Modifier.clickable(enabled = item.status != LinkStatus.LINKED && !state.isRunning) {
-+                        model.openPicker(item)
-+                    },
-+                )
++            if (filter == LinkFilter.LINKED) {
++                items(state.linked, key = { it.mangaId }) { linked ->
++                    TitleRow(state.mangas[linked.mangaId], linked.title, linked.trackTitle)
++                }
++            } else {
++                items(groups[filter].orEmpty(), key = { it.mangaId }) { item ->
++                    val match = item.candidate?.title ?: when (item.status) {
++                        LinkStatus.NOT_FOUND -> stringResource(KMR.strings.link_not_found)
++                        LinkStatus.ERROR -> stringResource(KMR.strings.link_error)
++                        else -> stringResource(KMR.strings.link_options, item.options.size)
++                    }
++                    TitleRow(
++                        manga = state.mangas[item.mangaId],
++                        title = item.title,
++                        match = match,
++                        modifier = Modifier.clickable(enabled = !state.isRunning) { model.openPicker(item) },
++                        trailing = if (item.status == LinkStatus.READY) {
++                            { Checkbox(checked = item.selected, onCheckedChange = { model.toggle(item) }) }
++                        } else {
++                            null
++                        },
++                    )
++                }
 +            }
 +        }
 +        BottomButton(
@@ -629,6 +655,24 @@ index 000000000..73ad47ec7
 +            },
 +        )
 +    }
++}
++
++@Composable
++private fun TitleRow(
++    manga: Manga?,
++    title: String,
++    match: String,
++    modifier: Modifier = Modifier,
++    trailing: @Composable (() -> Unit)? = null,
++) {
++    ListItem(
++        leadingContent = { Cover(manga?.asMangaCover()) },
++        headlineContent = { Text(title, maxLines = 2, overflow = TextOverflow.Ellipsis) },
++        supportingContent = { Text("→ $match", maxLines = 2, overflow = TextOverflow.Ellipsis) },
++        trailingContent = trailing,
++        colors = ListItemDefaults.colors(containerColor = Color.Transparent),
++        modifier = modifier,
++    )
 +}
 +
 +/** Where a doubtful title is settled. Picking only ticks it, nothing is sent yet. */
@@ -687,10 +731,10 @@ index 000000000..73ad47ec7
 +}
 diff --git a/app/src/main/java/ibeezx/komikku/linking/LibraryLinkScreenModel.kt b/app/src/main/java/ibeezx/komikku/linking/LibraryLinkScreenModel.kt
 new file mode 100644
-index 000000000..9d5740d2f
+index 000000000..1b806f39c
 --- /dev/null
 +++ b/app/src/main/java/ibeezx/komikku/linking/LibraryLinkScreenModel.kt
-@@ -0,0 +1,152 @@
+@@ -0,0 +1,193 @@
 +package ibeezx.komikku.linking
 +
 +import android.app.Application
@@ -746,15 +790,38 @@ index 000000000..9d5740d2f
 +                    mangas = library.associate { entry -> entry.manga.id to entry.manga },
 +                )
 +            }
-+        }
-+        screenModelScope.launchIO {
-+            LinkStore.session.collectLatest { session -> mutableState.update { it.copy(session = session) } }
++            // In the same coroutine: the links can only be looked up once the library is loaded
++            var lookedUp: Pair<Long, Int>? = null
++            LinkStore.session.collectLatest { session ->
++                mutableState.update { it.copy(session = session) }
++                if (session == null) {
++                    lookedUp = null
++                    return@collectLatest
++                }
++                // The session changes with every title searched, the links only when one is added
++                val key = session.trackerId to session.items.count { it.status == LinkStatus.LINKED }
++                if (key == lookedUp) return@collectLatest
++                val linked = linkedTitles(session.trackerId)
++                mutableState.update { it.copy(linked = linked) }
++                lookedUp = key
++            }
 +        }
 +        screenModelScope.launchIO {
 +            LibraryLinkJob.isRunning(application).collectLatest { running ->
 +                mutableState.update { it.copy(isRunning = running) }
 +            }
 +        }
++    }
++
++    /** Every library title linked to the tracker, whether it was linked here or before. */
++    private suspend fun linkedTitles(trackerId: Long): List<Linked> {
++        val tracks = getTracks.await(library.map { it.manga.id })
++        return library.distinctBy { it.manga.id }
++            .mapNotNull { entry ->
++                tracks[entry.manga.id]?.firstOrNull { it.trackerId == trackerId }
++                    ?.let { Linked(entry.manga.id, entry.manga.title, it.title) }
++            }
++            .sortedBy { it.title.lowercase() }
 +    }
 +
 +    fun selectTracker(id: Long) = mutableState.update { it.copy(trackerId = id) }
@@ -780,6 +847,20 @@ index 000000000..9d5740d2f
 +    }
 +
 +    fun resume() = LibraryLinkJob.start(application, link = false)
++
++    /** Sends the titles without results through the search again. */
++    fun retryNotFound() {
++        val session = state.value.session ?: return
++        val items = session.items.map {
++            if (it.status == LinkStatus.NOT_FOUND || it.status == LinkStatus.ERROR) {
++                it.copy(status = LinkStatus.PENDING)
++            } else {
++                it
++            }
++        }
++        LinkStore.replace(session.copy(items = items))
++        LibraryLinkJob.start(application, link = false)
++    }
 +
 +    fun link() = LibraryLinkJob.start(application, link = true)
 +
@@ -831,6 +912,9 @@ index 000000000..9d5740d2f
 +    data class Picker(val item: LinkItem, val options: List<LinkCandidate>, val isSearching: Boolean = false)
 +
 +    @Immutable
++    data class Linked(val mangaId: Long, val title: String, val trackTitle: String)
++
++    @Immutable
 +    data class State(
 +        val isLoading: Boolean = true,
 +        val isRunning: Boolean = false,
@@ -841,6 +925,7 @@ index 000000000..9d5740d2f
 +        val mangas: Map<Long, Manga> = emptyMap(),
 +        val session: LinkSession? = null,
 +        val picker: Picker? = null,
++        val linked: List<Linked> = emptyList(),
 +    )
 +}
 diff --git a/app/src/main/java/ibeezx/komikku/linking/LinkStore.kt b/app/src/main/java/ibeezx/komikku/linking/LinkStore.kt
@@ -954,10 +1039,10 @@ index 000000000..5cd4c4279
 +}
 diff --git a/app/src/main/java/ibeezx/komikku/track/TitleMatch.kt b/app/src/main/java/ibeezx/komikku/track/TitleMatch.kt
 new file mode 100644
-index 000000000..f0f34da57
+index 000000000..ab7db867b
 --- /dev/null
 +++ b/app/src/main/java/ibeezx/komikku/track/TitleMatch.kt
-@@ -0,0 +1,67 @@
+@@ -0,0 +1,81 @@
 +package ibeezx.komikku.track
 +
 +private const val MIN_SIMILARITY = 0.8
@@ -998,6 +1083,20 @@ index 000000000..f0f34da57
 +        .take(MAX_ALTERNATIVES)
 +}
 +
++// A bracket with a number in it may tell a season or a sequel apart, so it stays
++private val TAG = Regex("\\([^()\\d]*\\)|\\[[^\\[\\]\\d]*]|【[^【】\\d]*】")
++private val SUFFIX = Regex("\\s*[-–|:]?\\s*\\b(sin censura|uncensored)\\s*$", RegexOption.IGNORE_CASE)
++private const val MIN_CLEANED_LENGTH = 4
++
++/** The title without the labels sources add to it, which no tracker knows. */
++fun cleanTitle(title: String): String {
++    val cleaned = title.replace(TAG, " ")
++        .replace(SUFFIX, "")
++        .replace(Regex("\\s+"), " ")
++        .trim()
++    return if (cleaned.length >= MIN_CLEANED_LENGTH) cleaned else title
++}
++
 +/** True when two titles are the same but for case, punctuation or a few letters. */
 +fun sameTitle(first: String, second: String): Boolean {
 +    val a = first.normalized()
@@ -1027,10 +1126,10 @@ index 000000000..f0f34da57
 +    lowercase().map { ACCENTS[it] ?: it }.filter { it.isLetterOrDigit() }.joinToString("")
 diff --git a/app/src/main/java/ibeezx/komikku/track/TrackerTitleSearch.kt b/app/src/main/java/ibeezx/komikku/track/TrackerTitleSearch.kt
 new file mode 100644
-index 000000000..ddf654b53
+index 000000000..e7db0c13a
 --- /dev/null
 +++ b/app/src/main/java/ibeezx/komikku/track/TrackerTitleSearch.kt
-@@ -0,0 +1,136 @@
+@@ -0,0 +1,179 @@
 +package ibeezx.komikku.track
 +
 +import eu.kanade.tachiyomi.data.track.EnhancedTracker
@@ -1062,6 +1161,7 @@ index 000000000..ddf654b53
 +private const val MANGADEX_API = "https://api.mangadex.org/manga"
 +private const val MAX_MANGADEX_QUERIES = 3
 +private const val MAX_TRACKER_QUERIES = 3
++private const val MAX_SIMILAR = 3
 +private val TIMEOUT = 15.seconds
 +
 +/** Titles the trackers are likely to know, in this order: English, then romanized. */
@@ -1083,46 +1183,91 @@ index 000000000..ddf654b53
 +
 +    /** [Match.exact] is set only when there is no doubt about which entry is the series. */
 +    suspend fun find(tracker: Tracker, query: String, description: String?): Match {
++        val isId = query.startsWith("id:")
++        val title = if (isId) query else cleanTitle(query)
 +        // Errors of the plain search (no session, no network) reach the screen as before
-+        val direct = tracker.search(query.sanitize())
++        val direct = tracker.search(title.sanitize())
 +        val isPublicCatalog = tracker !is EnhancedTracker && tracker !is MdList
-+        if (!isPublicCatalog || query.startsWith("id:") || direct.any { sameTitle(it.title, query) }) {
-+            return Match(direct, direct.singleOrNull { exactTitle(it.title, query) })
++        if (!isPublicCatalog || isId || direct.any { sameTitle(it.title, title) }) {
++            return Match(direct, direct.singleOrNull { exactTitle(it.title, title) })
++        }
++
++        var isIncomplete = false
++
++        // A failed lookup must not look like a title that does not exist
++        suspend fun <T> lookup(what: String, block: suspend () -> T): T? {
++            val result = attempt(what, block)
++            if (result == null) isIncomplete = true
++            return result?.value
 +        }
 +
 +        val fromDescription = alternativeTitles(description)
-+        val entry = (listOf(query) + fromDescription)
-+            .take(MAX_MANGADEX_QUERIES)
-+            .firstNotNullOfOrNull { findOnMangaDex(it) }
++        var entry: Entry? = null
++        var similar = emptyList<Entry>()
++        for (name in (listOf(title) + fromDescription).take(MAX_MANGADEX_QUERIES)) {
++            val found = lookup("MangaDex $name") { searchMangaDex(name) }.orEmpty()
++            entry = found.firstOrNull { it.isSame }
++            if (similar.isEmpty()) similar = found.take(MAX_SIMILAR)
++            if (entry != null) break
++        }
 +
 +        // The linked entry is exact, so it goes first
-+        val linkedId = when (tracker) {
-+            is Anilist -> entry?.anilistId
-+            is MyAnimeList -> entry?.malId
-+            else -> null
-+        }
-+        val linked = linkedId?.let { id -> attempt("id $id") { tracker.searchById(id) } }
++        val linked = entry?.idFor(tracker)?.let { id -> lookup("id $id") { tracker.searchById(id) } }
 +
 +        val others = (listOfNotNull(entry?.mainTitle) + fromDescription)
-+            .filterNot { sameTitle(it, query) }
++            .filterNot { sameTitle(it, title) }
 +            .distinct()
 +            .take(MAX_TRACKER_QUERIES)
-+            .flatMap { title -> attempt(title) { tracker.search(title.sanitize()) }.orEmpty() }
++            .flatMap { name -> lookup(name) { tracker.search(name.sanitize()) }.orEmpty() }
 +
-+        val results = (listOfNotNull(linked) + others + direct).distinctBy { it.remote_id }
++        // Nothing carries this title, often for being translated another way. What MangaDex finds
++        // closest is offered for the person to judge by name and cover, never taken as exact.
++        val suggestions = if (entry != null) {
++            emptyList()
++        } else {
++            similar.mapNotNull { close ->
++                val id = close.idFor(tracker)
++                when {
++                    id != null -> lookup("id $id") { tracker.searchById(id) }
++                    else -> close.mainTitle?.takeIf { close === similar.first() }
++                        ?.let { name -> lookup(name) { tracker.search(name.sanitize()) }?.firstOrNull() }
++                }
++            }
++        }
++
++        val results = (listOfNotNull(linked) + others + direct + suggestions).distinctBy { it.remote_id }
 +        val exact = linked?.takeIf { entry?.isExact == true }
-+            ?: results.singleOrNull { result -> fromDescription.any { exactTitle(result.title, it) } }
-+        return Match(results, exact)
++            ?: (others + direct).distinctBy { it.remote_id }
++                .singleOrNull { result -> fromDescription.any { exactTitle(result.title, it) } }
++        return Match(results, exact, isIncomplete)
 +    }
 +
-+    class Match(val results: List<TrackSearch>, val exact: TrackSearch?)
++    /** [isIncomplete]: some lookup failed, so more may exist than [results] shows. */
++    class Match(val results: List<TrackSearch>, val exact: TrackSearch?, val isIncomplete: Boolean = false)
 +
-+    private class Entry(val mainTitle: String?, val anilistId: String?, val malId: String?, val isExact: Boolean)
++    /** Tells "the lookup found nothing" from "the lookup failed". */
++    private class Found<T>(val value: T)
 +
-+    private suspend fun findOnMangaDex(title: String): Entry? = attempt("MangaDex $title") {
++    private class Entry(
++        val mainTitle: String?,
++        val anilistId: String?,
++        val malId: String?,
++        val isSame: Boolean,
++        val isExact: Boolean,
++    ) {
++        fun idFor(tracker: Tracker): String? = when (tracker) {
++            is Anilist -> anilistId
++            is MyAnimeList -> malId
++            else -> null
++        }
++    }
++
++    private suspend fun searchMangaDex(title: String): List<Entry> {
 +        val url = MANGADEX_API.toHttpUrl().newBuilder()
 +            .addQueryParameter("title", title)
 +            .addQueryParameter("limit", "5")
++            // Without it the newest uploads come first, not the closest titles
++            .addQueryParameter("order[relevance]", "desc")
 +            .apply {
 +                listOf("safe", "suggestive", "erotica", "pornographic")
 +                    .forEach { addQueryParameter("contentRating[]", it) }
@@ -1130,17 +1275,13 @@ index 000000000..ddf654b53
 +            .build()
 +        val response = with(json) { client.newCall(GET(url.toString())).awaitSuccess().parseAs<JsonObject>() }
 +
-+        (response["data"] as? JsonArray).orEmpty().firstNotNullOfOrNull { manga ->
++        return (response["data"] as? JsonArray).orEmpty().map { manga ->
 +            val attributes = manga.field("attributes")
 +            val main = attributes.field("title") as? JsonObject
 +            val alternatives = (attributes.field("altTitles") as? JsonArray).orEmpty()
 +            val titles = (listOfNotNull(main) + alternatives.filterIsInstance<JsonObject>())
 +                .flatMap { it.entries }
 +                .mapNotNull { (language, value) -> value.text()?.let { language to it } }
-+
-+            // MangaDex matches loosely: only take an entry that really carries this title
-+            if (titles.none { sameTitle(it.second, title) }) return@firstNotNullOfOrNull null
-+
 +            val links = attributes.field("links")
 +            Entry(
 +                mainTitle = PREFERRED_LANGUAGES.firstNotNullOfOrNull { wanted ->
@@ -1148,6 +1289,7 @@ index 000000000..ddf654b53
 +                },
 +                anilistId = links.field("al").text(),
 +                malId = links.field("mal").text(),
++                isSame = titles.any { sameTitle(it.second, title) },
 +                isExact = titles.any { exactTitle(it.second, title) },
 +            )
 +        }
@@ -1157,9 +1299,9 @@ index 000000000..ddf654b53
 +
 +    private fun JsonElement?.text(): String? = (this as? JsonPrimitive)?.contentOrNull
 +
-+    /** The extra lookups are a bonus: none of them may break the search. */
-+    private suspend fun <T> attempt(what: String, block: suspend () -> T): T? = try {
-+        withTimeoutOrNull(TIMEOUT) { block() }
++    /** The extra lookups are a bonus: none of them may break the search. Null when one fails. */
++    private suspend fun <T> attempt(what: String, block: suspend () -> T): Found<T>? = try {
++        withTimeoutOrNull(TIMEOUT) { Found(block()) }
 +    } catch (e: CancellationException) {
 +        throw e
 +    } catch (e: Exception) {
@@ -1189,10 +1331,10 @@ index 69465a922..b933195f1 100644
              coverPlaceable.placeRelative(0, height - coverHeight)
 diff --git a/app/src/test/java/ibeezx/komikku/track/TitleMatchTest.kt b/app/src/test/java/ibeezx/komikku/track/TitleMatchTest.kt
 new file mode 100644
-index 000000000..f2cb9f003
+index 000000000..3ca792740
 --- /dev/null
 +++ b/app/src/test/java/ibeezx/komikku/track/TitleMatchTest.kt
-@@ -0,0 +1,41 @@
+@@ -0,0 +1,49 @@
 +package ibeezx.komikku.track
 +
 +import org.junit.jupiter.api.Assertions.assertEquals
@@ -1233,12 +1375,20 @@ index 000000000..f2cb9f003
 +        assertFalse(sameTitle("Tower of God 2", "Tower of God"))
 +        assertFalse(sameTitle("Solo Leveling", "Solo Farming in the Tower"))
 +    }
++
++    @Test
++    fun `removes source labels but keeps sequel marks`() {
++        assertEquals("Romance ojo por ojo", cleanTitle("[Cuento corto] Romance ojo por ojo (Sin censura)"))
++        assertEquals("La torre", cleanTitle("La torre - Sin Censura"))
++        assertEquals("La torre (Temporada 2)", cleanTitle("La torre (Temporada 2)"))
++        assertEquals("(Oh)", cleanTitle("(Oh)"))
++    }
 +}
 diff --git a/i18n-kmk/src/commonMain/moko-resources/base/strings.xml b/i18n-kmk/src/commonMain/moko-resources/base/strings.xml
-index 452619e97..87dd43a94 100644
+index 452619e97..b46ffa939 100644
 --- a/i18n-kmk/src/commonMain/moko-resources/base/strings.xml
 +++ b/i18n-kmk/src/commonMain/moko-resources/base/strings.xml
-@@ -260,4 +260,24 @@
+@@ -260,4 +260,26 @@
      <string name="suggestions_hidden">Removed from recommendations</string>
      <string name="suggestions_undo">Undo</string>
      <string name="suggestions_restore">Restore hidden (%1$d)</string>
@@ -1253,21 +1403,23 @@ index 452619e97..87dd43a94 100644
 +    <string name="link_resume">Continue</string>
 +    <string name="link_restart">Start over</string>
 +    <string name="link_ready">Ready</string>
-+    <string name="link_review">Review</string>
 +    <string name="link_linked">Linked</string>
-+    <string name="link_choose">Tap to choose</string>
 +    <string name="link_not_found">Not found. Tap to search</string>
 +    <string name="link_error">Search failed. Tap to search</string>
 +    <string name="link_selected">Link %1$d titles</string>
 +    <string name="link_confirm">The ticked titles will be added to your list on the service, with your reading progress. Entries you already have there are kept. This cannot be undone from here.</string>
 +    <string name="link_stopped">Stopped after repeated errors. Open Sync library to continue.</string>
 +    <string name="link_finished">Finished. Open Sync library to see the result.</string>
++    <string name="link_to_choose">To choose</string>
++    <string name="link_no_results">No results</string>
++    <string name="link_options">%1$d options. Tap to choose</string>
++    <string name="link_retry">Search these again</string>
  </resources>
 diff --git a/i18n-kmk/src/commonMain/moko-resources/es/strings.xml b/i18n-kmk/src/commonMain/moko-resources/es/strings.xml
-index 4fa607f6e..c324f3f0b 100644
+index 4fa607f6e..447e3a06d 100644
 --- a/i18n-kmk/src/commonMain/moko-resources/es/strings.xml
 +++ b/i18n-kmk/src/commonMain/moko-resources/es/strings.xml
-@@ -198,4 +198,24 @@
+@@ -198,4 +198,26 @@
      <string name="suggestions_hidden">Ya no se va a recomendar</string>
      <string name="suggestions_undo">Deshacer</string>
      <string name="suggestions_restore">Restaurar ocultas (%1$d)</string>
@@ -1282,13 +1434,15 @@ index 4fa607f6e..c324f3f0b 100644
 +    <string name="link_resume">Continuar</string>
 +    <string name="link_restart">Empezar de nuevo</string>
 +    <string name="link_ready">Listos</string>
-+    <string name="link_review">Revisar</string>
 +    <string name="link_linked">Vinculados</string>
-+    <string name="link_choose">Toca para elegir</string>
 +    <string name="link_not_found">Sin resultados. Toca para buscar</string>
 +    <string name="link_error">Falló la búsqueda. Toca para buscar</string>
 +    <string name="link_selected">Vincular %1$d títulos</string>
 +    <string name="link_confirm">Los títulos marcados se agregarán a tu lista del servicio, con tu progreso de lectura. Las entradas que ya tengas allí se conservan. Esto no se puede deshacer desde aquí.</string>
 +    <string name="link_stopped">Detenido tras varios errores. Abre Sincronizar biblioteca para continuar.</string>
 +    <string name="link_finished">Terminado. Abre Sincronizar biblioteca para ver el resultado.</string>
++    <string name="link_to_choose">Por elegir</string>
++    <string name="link_no_results">Sin resultados</string>
++    <string name="link_options">%1$d opciones. Toca para elegir</string>
++    <string name="link_retry">Volver a buscar estos</string>
  </resources>
