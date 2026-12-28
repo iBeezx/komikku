@@ -6,7 +6,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ChromeReaderMode
 import androidx.compose.material.icons.outlined.Code
@@ -48,6 +47,8 @@ import eu.kanade.presentation.util.Screen
 import exh.assets.EhAssets
 import exh.assets.ehassets.EhLogo
 import exh.assets.ehassets.MangadexLogo
+import ibeezx.komikku.ui.core.ForkShapes
+import ibeezx.komikku.ui.core.tonalCard
 import kotlinx.collections.immutable.persistentListOf
 import tachiyomi.i18n.MR
 import tachiyomi.i18n.kmk.KMR
@@ -143,7 +144,7 @@ object SettingsMainScreen : Screen() {
                         if (twoPane) {
                             modifier = Modifier
                                 .padding(horizontal = 8.dp)
-                                .clip(RoundedCornerShape(24.dp))
+                                .clip(ForkShapes.cardLarge)
                                 .then(
                                     if (selected) {
                                         Modifier.background(MaterialTheme.colorScheme.surfaceVariant)
@@ -157,7 +158,9 @@ object SettingsMainScreen : Screen() {
                         }
                         CompositionLocalProvider(LocalContentColor provides contentColor) {
                             TextPreferenceWidget(
-                                modifier = modifier,
+                                modifier = Modifier
+                                    .tonalCard()
+                                    .then(modifier),
                                 title = stringResource(item.titleRes),
                                 subtitle = item.formatSubtitle(),
                                 icon = item.icon,

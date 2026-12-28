@@ -4,7 +4,14 @@ import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedContentTransitionScope
 import androidx.compose.animation.ContentTransform
+import androidx.compose.animation.ExperimentalSharedTransitionApi
+import androidx.compose.animation.SharedTransitionLayout
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.togetherWith
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.ProvidableCompositionLocal
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
@@ -16,6 +23,9 @@ import cafe.adriel.voyager.core.screen.uniqueScreenKey
 import cafe.adriel.voyager.core.stack.StackEvent
 import cafe.adriel.voyager.navigator.Navigator
 import cafe.adriel.voyager.transitions.ScreenTransitionContent
+import eu.kanade.tachiyomi.ui.manga.MangaScreen
+import ibeezx.komikku.ui.LocalScreenScope
+import ibeezx.komikku.ui.LocalSharedScope
 import kotlinx.coroutines.CoroutineName
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -60,22 +70,33 @@ interface AssistContentScreen {
     fun onProvideAssistUrl(): String?
 }
 
+@OptIn(ExperimentalSharedTransitionApi::class)
 @Composable
 fun DefaultNavigatorScreenTransition(
     navigator: Navigator,
     modifier: Modifier = Modifier,
 ) {
     val slideDistance = rememberSlideDistance()
-    ScreenTransition(
-        navigator = navigator,
-        transition = {
-            materialSharedAxisX(
-                forward = navigator.lastEvent != StackEvent.Pop,
-                slideDistance = slideDistance,
+    val fadeInSpec = MaterialTheme.motionScheme.defaultEffectsSpec<Float>()
+    val fadeOutSpec = MaterialTheme.motionScheme.fastEffectsSpec<Float>()
+    SharedTransitionLayout(modifier = modifier) {
+        CompositionLocalProvider(LocalSharedScope provides this) {
+            ScreenTransition(
+                navigator = navigator,
+                transition = {
+                    // With a manga, only fade so that the cover is what moves
+                    if (initialState is MangaScreen || targetState is MangaScreen) {
+                        fadeIn(fadeInSpec) togetherWith fadeOut(fadeOutSpec)
+                    } else {
+                        materialSharedAxisX(
+                            forward = navigator.lastEvent != StackEvent.Pop,
+                            slideDistance = slideDistance,
+                        )
+                    }
+                },
             )
-        },
-        modifier = modifier,
-    )
+        }
+    }
 }
 
 @Composable
@@ -103,8 +124,11 @@ fun ScreenTransition(
         contentKey = { it.key },
         // KMK <--
     ) { screen ->
+        val screenScope = this
         navigator.saveableState("transition", screen) {
-            content(screen)
+            CompositionLocalProvider(LocalScreenScope provides screenScope) {
+                content(screen)
+            }
         }
     }
     // KMK: BackHandler moved above AnimatedContent

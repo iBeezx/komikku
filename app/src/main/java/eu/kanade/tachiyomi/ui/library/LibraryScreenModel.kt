@@ -60,11 +60,8 @@ import exh.util.cancellable
 import exh.util.isLewd
 import exh.util.nullIfBlank
 import kotlinx.collections.immutable.ImmutableList
-import kotlinx.collections.immutable.ImmutableSet
 import kotlinx.collections.immutable.PersistentList
-import kotlinx.collections.immutable.persistentSetOf
 import kotlinx.collections.immutable.toImmutableList
-import kotlinx.collections.immutable.toImmutableSet
 import kotlinx.coroutines.DelicateCoroutinesApi
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.Flow
@@ -187,24 +184,13 @@ class LibraryScreenModel(
                     ::Triple,
                 ),
                 combine(getTracksPerManga.subscribe(), getTrackingFiltersFlow(), ::Pair),
-                // KMK -->
-                combine(
-                    state.map { it.includedCategories }.distinctUntilChanged(),
-                    state.map { it.excludedCategories }.distinctUntilChanged(),
-                    ::Pair,
-                ),
-                // KMK <--
                 getLibraryItemPreferencesFlow(),
-            ) { (searchQuery, categories, favorites), (tracksMap, trackingFilters), (includedCategories, excludedCategories), itemPreferences ->
+            ) { (searchQuery, categories, favorites), (tracksMap, trackingFilters), itemPreferences ->
                 val filteredFavorites = favorites
                     .applyFilters(
                         tracksMap,
                         trackingFilters,
                         itemPreferences,
-                        // KMK -->
-                        includedCategories,
-                        excludedCategories,
-                        // KMK <--
                     )
                     .let {
                         if (searchQuery == null) {
@@ -259,22 +245,13 @@ class LibraryScreenModel(
                     libraryPreferences.showEmptyCategoriesSearch.changes(),
                     ::Triple,
                 ),
-                combine(
-                    state.map { it.filterCategory }.distinctUntilChanged(),
-                    state.map { it.includedCategories }.distinctUntilChanged(),
-                    ::Pair,
-                ),
                 // KMK <--
-            ) { (data, groupType, noActiveFilterOrSearch), (sort, showHiddenCategories, showEmptyCategoriesSearch), (filterCategory, includedCategories) ->
+            ) { (data, groupType, noActiveFilterOrSearch), (sort, showHiddenCategories, showEmptyCategoriesSearch) ->
                 data.favorites
                     .applyGrouping(
                         data.categories,
                         // KMK -->
-                        if (filterCategory && includedCategories.isNotEmpty()) {
-                            LibraryGroup.UNGROUPED
-                        } else {
-                            groupType
-                        },
+                        groupType,
                         showHiddenCategories,
                         // KMK <--
                     )
@@ -305,13 +282,15 @@ class LibraryScreenModel(
                             )
                         }
                     }
+                    .let { it to findCategoriesWithNewChapters(it, data.favoritesById) }
                 // KMK <--
             }
-                .collectLatest {
+                .collectLatest { (grouped, withNewChapters) ->
                     mutableState.update { state ->
                         state.copy(
                             isLoading = false,
-                            groupedFavorites = it,
+                            groupedFavorites = grouped,
+                            categoriesWithNewChapters = withNewChapters,
                         )
                     }
                 }
@@ -349,10 +328,7 @@ class LibraryScreenModel(
                 // SY <--
                 *trackFilters.values.toTypedArray(),
             )
-                .fastAny { it != TriState.DISABLED } ||
-                // KMK -->
-                prefs.filterCategories
-            // KMK <--
+                .fastAny { it != TriState.DISABLED }
         }
             .distinctUntilChanged()
             .onEach {
@@ -395,29 +371,6 @@ class LibraryScreenModel(
         // SY <--
 
         // KMK -->
-        combine(
-            libraryPreferences.filterCategories.changes(),
-            libraryPreferences.filterCategoriesInclude.changes(),
-            libraryPreferences.filterCategoriesExclude.changes(),
-        ) { filter, included, excluded ->
-            Triple(
-                filter,
-                included.mapNotNull(String::toLongOrNull).toImmutableSet(),
-                excluded.mapNotNull(String::toLongOrNull).toImmutableSet(),
-            )
-        }
-            .distinctUntilChanged()
-            .onEach { (filter, included, excluded) ->
-                mutableState.update { state ->
-                    state.copy(
-                        filterCategory = filter,
-                        includedCategories = included,
-                        excludedCategories = excluded,
-                    )
-                }
-            }
-            .launchIn(screenModelScope)
-
         screenModelScope.launchIO {
             if (mangaDexDmcaUuids.isEmpty()) {
                 mangaDexDmcaUuids = loadMangaDexDmcaUuids(context = Injekt.get<Application>())
@@ -430,10 +383,6 @@ class LibraryScreenModel(
         trackMap: Map<Long, List<Track>>,
         trackingFilter: Map<Long, TriState>,
         preferences: ItemPreferences,
-        // KMK -->
-        includedCategories: ImmutableSet<Long>,
-        excludedCategories: ImmutableSet<Long>,
-        // KMK <--
     ): List<LibraryItem> {
         val downloadedOnly = preferences.globalFilterDownloaded
         val skipOutsideReleasePeriod = preferences.skipOutsideReleasePeriod
@@ -443,7 +392,6 @@ class LibraryScreenModel(
         val filterBookmarked = preferences.filterBookmarked
         val filterCompleted = preferences.filterCompleted
         val filterIntervalCustom = preferences.filterIntervalCustom
-        val filterCategories = preferences.filterCategories
 
         val isNotLoggedInAnyTrack = trackingFilter.isEmpty()
 
@@ -515,24 +463,6 @@ class LibraryScreenModel(
             !isExcluded && isIncluded
         }
 
-        // KMK -->
-        val filterFnCategories: (LibraryItem) -> Boolean = categories@{ item ->
-            if (!filterCategories) return@categories true
-
-            val mangaCategories = item.libraryManga.categories.fastFilterNot { it == 0L }.toSet()
-
-            // Early return
-            if (mangaCategories.isEmpty()) {
-                return@categories includedCategories.isEmpty()
-            }
-
-            val isExcluded = excludedCategories.any { it in mangaCategories }
-            val isIncluded = includedCategories.isEmpty() || includedCategories.all { it in mangaCategories }
-
-            !isExcluded && isIncluded
-        }
-        // KMK <--
-
         return fastFilter {
             filterFnDownloaded(it) &&
                 filterFnUnread(it) &&
@@ -542,12 +472,27 @@ class LibraryScreenModel(
                 filterFnIntervalCustom(it) &&
                 filterFnTracking(it) &&
                 // SY -->
-                filterFnLewd(it) &&
-                // SY <--
-                // KMK -->
-                filterFnCategories(it)
-            // KMK <--
+                filterFnLewd(it)
+            // SY <--
         }
+    }
+
+    /** Categories with unread chapters fetched in the last 3 days and after the last read */
+    private fun findCategoriesWithNewChapters(
+        grouped: Map<Category, List</* LibraryItem */ Long>>,
+        favoritesById: Map<Long, LibraryItem>,
+    ): Set<Long> {
+        val since = System.currentTimeMillis() - NEW_CHAPTERS_WINDOW_MILLIS
+        return grouped
+            .filterValues { ids ->
+                ids.any { id ->
+                    val manga = favoritesById[id]?.libraryManga ?: return@any false
+                    manga.totalChapters > manga.readCount &&
+                        manga.chapterFetchedAt > maxOf(manga.lastRead, since)
+                }
+            }
+            .keys
+            .mapTo(mutableSetOf()) { it.id }
     }
 
     private fun List<LibraryItem>.applyGrouping(
@@ -751,7 +696,6 @@ class LibraryScreenModel(
             // KMK -->
             libraryPreferences.sourceBadge.changes(),
             libraryPreferences.useLangIcon.changes(),
-            libraryPreferences.filterCategories.changes(),
             // KMK <--
         ) {
             ItemPreferences(
@@ -773,7 +717,6 @@ class LibraryScreenModel(
                 // KMK -->
                 sourceBadge = it[13] as Boolean,
                 useLangIcon = it[14] as Boolean,
-                filterCategories = it[15] as Boolean,
             )
         }
     }
@@ -1724,9 +1667,6 @@ class LibraryScreenModel(
         // SY -->
         val filterLewd: TriState,
         // SY <--
-        // KMK -->
-        val filterCategories: Boolean,
-        // KMK <--
     )
 
     @Immutable
@@ -1757,16 +1697,12 @@ class LibraryScreenModel(
         private val activeCategoryId: Long? = null,
         // KMK <--
         private val groupedFavorites: Map<Category, List</* LibraryItem */ Long>> = emptyMap(),
+        val categoriesWithNewChapters: Set<Long> = emptySet(),
         // SY -->
         val showSyncExh: Boolean = false,
         val isSyncEnabled: Boolean = false,
         val groupType: Int = LibraryGroup.BY_DEFAULT,
         // SY <--
-        // KMK -->
-        val filterCategory: Boolean = false,
-        val includedCategories: ImmutableSet<Long> = persistentSetOf(),
-        val excludedCategories: ImmutableSet<Long> = persistentSetOf(),
-        // KMK <--
     ) {
         /**
          * The grouped tabs which is displayed above the library screen.
@@ -1851,6 +1787,8 @@ class LibraryScreenModel(
 
     // KMK -->
     companion object {
+        private const val NEW_CHAPTERS_WINDOW_MILLIS = 3 * 24 * 60 * 60 * 1000L
+
         /** List of MangaDex UUIDs subject to DMCA takedowns */
         @Volatile
         private var mangaDexDmcaUuids = hashSetOf<String>()

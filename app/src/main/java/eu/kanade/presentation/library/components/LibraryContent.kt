@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.calculateEndPadding
 import androidx.compose.foundation.layout.calculateStartPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.pager.rememberPagerState
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -44,10 +45,10 @@ fun LibraryContent(
     onToggleRangeSelection: (Category, LibraryManga) -> Unit,
     onRefresh: () -> Boolean,
     onGlobalSearchClicked: () -> Unit,
-    getItemCountForCategory: (Category) -> Int?,
     getDisplayMode: (Int) -> PreferenceMutableState<LibraryDisplayMode>,
     getColumnsForOrientation: (Boolean) -> PreferenceMutableState<Int>,
     getItemsForCategory: (Category) -> List<LibraryItem>,
+    hasNewChapters: (Category) -> Boolean,
 ) {
     Column(
         modifier = Modifier.padding(
@@ -75,13 +76,15 @@ fun LibraryContent(
                 }
                 // KMK <--
             }
+            // Effects spring: no overshoot on the first and last page
+            val pageSpec = MaterialTheme.motionScheme.defaultEffectsSpec<Float>()
             LibraryTabs(
                 categories = categories,
                 pagerState = pagerState,
-                getItemCountForCategory = getItemCountForCategory,
+                hasNewChapters = hasNewChapters,
                 onTabItemClick = {
                     scope.launch {
-                        pagerState.animateScrollToPage(it)
+                        pagerState.animateScrollToPage(it, animationSpec = pageSpec)
                     }
                 },
             )

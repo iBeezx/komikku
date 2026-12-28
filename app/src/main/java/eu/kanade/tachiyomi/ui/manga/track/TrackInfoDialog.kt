@@ -6,8 +6,10 @@ import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.systemBars
 import androidx.compose.foundation.layout.windowInsetsPadding
@@ -137,7 +139,15 @@ data class TrackInfoDialogHomeScreen(
                 }
             }
             // SY <--
-            else {
+            else if (state.trackItems.isEmpty()) {
+                // Reserve the height of a row, so the sheet slides in while the trackers load
+                Spacer(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(96.dp)
+                        .windowInsetsPadding(WindowInsets.systemBars),
+                )
+            } else {
                 TrackInfoDialogHome(
                     trackItems = state.trackItems,
                     dateFormat = dateFormat,

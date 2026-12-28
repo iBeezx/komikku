@@ -39,7 +39,7 @@ fun BadgeGroup(
     Row(
         modifier = modifier.clip(shape)
             // KMK -->
-            .height(18.dp),
+            .height(22.dp),
         // KMK <--
     ) {
         content()
@@ -53,6 +53,7 @@ fun Badge(
     color: Color = MaterialTheme.colorScheme.secondary,
     textColor: Color = MaterialTheme.colorScheme.onSecondary,
     shape: Shape = RectangleShape,
+    emphasized: Boolean = false,
 ) {
     Text(
         text = text,
@@ -61,9 +62,9 @@ fun Badge(
             .background(color)
             .padding(horizontal = 3.dp, vertical = 1.dp),
         color = textColor,
-        fontWeight = FontWeight.Medium,
+        fontWeight = if (emphasized) FontWeight.ExtraBold else FontWeight.Medium,
         maxLines = 1,
-        style = MaterialTheme.typography.bodySmall,
+        style = if (emphasized) MaterialTheme.typography.labelLarge else MaterialTheme.typography.bodySmall,
     )
 }
 

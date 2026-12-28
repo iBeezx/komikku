@@ -27,7 +27,8 @@ import tachiyomi.source.local.isLocal
 internal fun DownloadsBadge(count: Long) {
     if (count > 0) {
         Badge(
-            text = "$count",
+            text = "↓$count",
+            emphasized = true,
             color = MaterialTheme.colorScheme.tertiary,
             textColor = MaterialTheme.colorScheme.onTertiary,
         )
@@ -37,7 +38,7 @@ internal fun DownloadsBadge(count: Long) {
 @Composable
 internal fun UnreadBadge(count: Long) {
     if (count > 0) {
-        Badge(text = "$count")
+        Badge(text = "$count", emphasized = true)
     }
 }
 

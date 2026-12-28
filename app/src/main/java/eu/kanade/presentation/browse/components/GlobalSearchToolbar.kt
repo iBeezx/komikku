@@ -10,13 +10,13 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.DoneAll
 import androidx.compose.material.icons.outlined.FilterList
 import androidx.compose.material.icons.outlined.PushPin
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
@@ -95,6 +95,7 @@ fun GlobalSearchToolbar(
                 if (hasPinnedSources) {
                     // KMK <--
                     FilterChip(
+                        shape = CircleShape,
                         selected = sourceFilter == SourceFilter.PinnedOnly,
                         onClick = { onChangeSearchFilter(SourceFilter.PinnedOnly) },
                         leadingIcon = {
@@ -111,6 +112,7 @@ fun GlobalSearchToolbar(
                     )
                 }
                 FilterChip(
+                    shape = CircleShape,
                     selected = sourceFilter == SourceFilter.All,
                     onClick = { onChangeSearchFilter(SourceFilter.All) },
                     leadingIcon = {
@@ -130,6 +132,7 @@ fun GlobalSearchToolbar(
             }
 
             FilterChip(
+                shape = CircleShape,
                 selected = onlyShowHasResults,
                 onClick = { onToggleResults() },
                 leadingIcon = {
@@ -145,7 +148,5 @@ fun GlobalSearchToolbar(
                 },
             )
         }
-
-        HorizontalDivider()
     }
 }

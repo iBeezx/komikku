@@ -70,13 +70,14 @@ enum class MangaCover(val ratio: Float) {
         size: Size = Size.Normal,
         scale: ContentScale = ContentScale.Crop,
         // KMK <--
+        keepRatio: Boolean = true,
     ) {
         // KMK -->
         var succeed by remember { mutableStateOf(false) }
         // KMK <--
 
         val modifierColored = modifier
-            .aspectRatio(ratio)
+            .then(if (keepRatio) Modifier.aspectRatio(ratio) else Modifier)
             .clip(shape)
             // KMK -->
             .alpha(if (succeed) alpha else 1f)

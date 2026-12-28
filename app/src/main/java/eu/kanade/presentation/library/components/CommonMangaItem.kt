@@ -1,7 +1,9 @@
 package eu.kanade.presentation.library.components
 
+import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.background
 import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
@@ -26,6 +28,7 @@ import androidx.compose.material3.contentColorFor
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.MutableFloatState
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
@@ -45,6 +48,8 @@ import eu.kanade.presentation.manga.components.MangaCover
 import eu.kanade.presentation.manga.components.MangaCoverHide
 import eu.kanade.presentation.manga.components.RatioSwitchToPanorama
 import exh.debug.DebugToggles
+import ibeezx.komikku.ui.pressScale
+import ibeezx.komikku.ui.sharedCover
 import tachiyomi.i18n.MR
 import tachiyomi.presentation.core.components.BadgeGroup
 import tachiyomi.presentation.core.i18n.stringResource
@@ -103,6 +108,7 @@ fun MangaCompactGridItem(
                 // KMK -->
                 if (DebugToggles.HIDE_COVER_IMAGE_ONLY_SHOW_COLOR.enabled) {
                     MangaCoverHide.Book(
+                        shape = MaterialTheme.shapes.large,
                         modifier = Modifier
                             .fillMaxWidth(),
                         bgColor = bgColor ?: MaterialTheme.colorScheme.surface.takeIf { isSelected },
@@ -111,10 +117,12 @@ fun MangaCompactGridItem(
                 } else {
                     // KMK <--
                     MangaCover.Book(
+                        shape = MaterialTheme.shapes.large,
                         modifier = Modifier
                             // KMK -->
                             // .alpha(if (isSelected) GridSelectedCoverAlpha else coverAlpha)
                             // KMK <--
+                            .sharedCover(coverData.mangaId)
                             .fillMaxWidth(),
                         data = coverData,
                         // KMK -->
@@ -158,7 +166,7 @@ private fun BoxScope.CoverTextOverlay(
 ) {
     Box(
         modifier = Modifier
-            .clip(RoundedCornerShape(bottomStart = 4.dp, bottomEnd = 4.dp))
+            .clip(RoundedCornerShape(bottomStart = 16.dp, bottomEnd = 16.dp))
             .background(
                 Brush.verticalGradient(
                     0f to Color.Transparent,
@@ -239,6 +247,7 @@ fun MangaComfortableGridItem(
                     // KMK -->
                     if (DebugToggles.HIDE_COVER_IMAGE_ONLY_SHOW_COLOR.enabled) {
                         MangaCoverHide.Book(
+                            shape = MaterialTheme.shapes.large,
                             modifier = Modifier
                                 .fillMaxWidth(),
                             bgColor = bgColor ?: MaterialTheme.colorScheme.surface.takeIf { isSelected },
@@ -247,10 +256,12 @@ fun MangaComfortableGridItem(
                     } else {
                         if (fitToPanoramaCover && usePanoramaCover && coverIsWide) {
                             MangaCover.Panorama(
+                                shape = MaterialTheme.shapes.large,
                                 modifier = Modifier
                                     // KMK -->
                                     // .alpha(if (isSelected) GridSelectedCoverAlpha else coverAlpha)
                                     // KMK <--
+                                    .sharedCover(coverData.mangaId)
                                     .fillMaxWidth(),
                                 data = coverData,
                                 // KMK -->
@@ -266,10 +277,12 @@ fun MangaComfortableGridItem(
                         } else {
                             // KMK <--
                             MangaCover.Book(
+                                shape = MaterialTheme.shapes.large,
                                 modifier = Modifier
                                     // KMK -->
                                     // .alpha(if (isSelected) GridSelectedCoverAlpha else coverAlpha)
                                     // KMK <--
+                                    .sharedCover(coverData.mangaId)
                                     .fillMaxWidth(),
                                 data = coverData,
                                 // KMK -->
@@ -347,7 +360,7 @@ private fun MangaGridCover(
         if (badgesStart != null) {
             BadgeGroup(
                 modifier = Modifier
-                    .padding(4.dp)
+                    .padding(8.dp)
                     .align(Alignment.TopStart),
                 content = badgesStart,
             )
@@ -356,7 +369,7 @@ private fun MangaGridCover(
         if (badgesEnd != null) {
             BadgeGroup(
                 modifier = Modifier
-                    .padding(4.dp)
+                    .padding(8.dp)
                     .align(Alignment.TopEnd),
                 content = badgesEnd,
             )
@@ -395,10 +408,16 @@ private fun GridItemSelectable(
     modifier: Modifier = Modifier,
     content: @Composable () -> Unit,
 ) {
+    // The card shrinks with a spring while it is pressed
+    val interactionSource = remember { MutableInteractionSource() }
+    val pressSpec = MaterialTheme.motionScheme.fastEffectsSpec<Float>()
     Box(
         modifier = modifier
-            .clip(MaterialTheme.shapes.small)
+            .pressScale(interactionSource, pressSpec, pressedScale = 0.9f)
+            .clip(MaterialTheme.shapes.large)
             .combinedClickable(
+                interactionSource = interactionSource,
+                indication = LocalIndication.current,
                 onClick = onClick,
                 onLongClick = onLongClick,
             )
@@ -459,6 +478,7 @@ fun MangaListItem(
         // KMK -->
         if (DebugToggles.HIDE_COVER_IMAGE_ONLY_SHOW_COLOR.enabled) {
             MangaCoverHide.Square(
+                shape = MaterialTheme.shapes.large,
                 modifier = Modifier
                     .fillMaxHeight(),
                 bgColor = bgColor ?: MaterialTheme.colorScheme.surface.takeIf { isSelected },
@@ -467,6 +487,7 @@ fun MangaListItem(
         } else {
             // KMK <--
             MangaCover.Square(
+                shape = MaterialTheme.shapes.large,
                 modifier = Modifier
                     // KMK -->
                     // .alpha(coverAlpha)

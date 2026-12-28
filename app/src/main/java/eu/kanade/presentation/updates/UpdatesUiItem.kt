@@ -8,7 +8,9 @@ import androidx.compose.animation.graphics.res.animatedVectorResource
 import androidx.compose.animation.graphics.res.rememberAnimatedVectorPainter
 import androidx.compose.animation.graphics.vector.AnimatedImageVector
 import androidx.compose.animation.shrinkVertically
+import androidx.compose.foundation.background
 import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -20,13 +22,16 @@ import androidx.compose.foundation.layout.sizeIn
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Bookmark
 import androidx.compose.material.icons.filled.Circle
+import androidx.compose.material.icons.outlined.Sync
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.MutableFloatState
@@ -37,12 +42,11 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
-import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import eu.kanade.presentation.manga.components.ChapterDownloadAction
@@ -61,6 +65,7 @@ import eu.kanade.tachiyomi.ui.updates.UpdatesItem
 import eu.kanade.tachiyomi.ui.updates.UpdatesScreenModel.UpdateSelectionOptions
 import eu.kanade.tachiyomi.ui.updates.groupByDateAndManga
 import exh.debug.DebugToggles
+import ibeezx.komikku.ui.core.ForkShapes
 import me.saket.swipe.SwipeableActionsBox
 import mihon.feature.upcoming.DateHeading
 import tachiyomi.domain.library.service.LibraryPreferences
@@ -80,10 +85,27 @@ internal fun LazyListScope.updatesLastUpdatedItem(
                 .animateItemFastScroll()
                 .padding(horizontal = MaterialTheme.padding.medium, vertical = MaterialTheme.padding.small),
         ) {
-            Text(
-                text = stringResource(MR.strings.updates_last_update_info, relativeTimeSpanString(lastUpdated)),
-                fontStyle = FontStyle.Italic,
-            )
+            Surface(
+                shape = CircleShape,
+                color = MaterialTheme.colorScheme.surfaceContainer,
+            ) {
+                Row(
+                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    Icon(
+                        imageVector = Icons.Outlined.Sync,
+                        contentDescription = null,
+                        modifier = Modifier.size(16.dp),
+                        tint = MaterialTheme.colorScheme.primary,
+                    )
+                    Text(
+                        text = stringResource(MR.strings.updates_last_update_info, relativeTimeSpanString(lastUpdated)),
+                        style = MaterialTheme.typography.labelLarge,
+                    )
+                }
+            }
         }
     }
 }
@@ -273,7 +295,9 @@ private fun UpdatesUiItem(
     }
 
     SwipeableActionsBox(
-        modifier = modifier.clipToBounds(),
+        modifier = modifier
+            .padding(horizontal = 12.dp, vertical = 2.dp)
+            .clip(ForkShapes.card),
         startActions = listOfNotNull(swipeStart),
         endActions = listOfNotNull(swipeEnd),
         swipeThreshold = swipeActionThreshold,
@@ -282,6 +306,7 @@ private fun UpdatesUiItem(
         // KMK <--
         Row(
             modifier = Modifier
+                .background(MaterialTheme.colorScheme.surfaceContainer)
                 .selectedBackground(selected)
                 .combinedClickable(
                     onClick = onClick,
@@ -290,11 +315,9 @@ private fun UpdatesUiItem(
                         onLongClick()
                     },
                 )
-                .padding(top = if (isLeader) MaterialTheme.padding.small else 0.dp)
                 .padding(
-                    // KMK -->
-                    vertical = if (isLeader) MaterialTheme.padding.extraSmall else 0.dp,
-                    // KMK <--
+                    // Same space above and below, so the cover is centered in its card
+                    vertical = if (isLeader) MaterialTheme.padding.small else MaterialTheme.padding.extraSmall,
                     horizontal = MaterialTheme.padding.medium,
                 ),
             verticalAlignment = Alignment.CenterVertically,

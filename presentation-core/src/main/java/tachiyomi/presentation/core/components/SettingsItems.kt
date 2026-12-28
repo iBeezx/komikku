@@ -1,41 +1,49 @@
 package tachiyomi.presentation.core.components
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.FlowRowScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyGridScope
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.toggleable
+import androidx.compose.foundation.selection.triStateToggleable
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ArrowDownward
 import androidx.compose.material.icons.filled.ArrowUpward
-import androidx.compose.material.icons.rounded.CheckBox
-import androidx.compose.material.icons.rounded.CheckBoxOutlineBlank
-import androidx.compose.material.icons.rounded.DisabledByDefault
-import androidx.compose.material3.Checkbox
+import androidx.compose.material.icons.rounded.Check
+import androidx.compose.material.icons.rounded.CheckCircle
+import androidx.compose.material.icons.rounded.RemoveCircle
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExposedDropdownMenu
 import androidx.compose.material3.ExposedDropdownMenuAnchorType
 import androidx.compose.material3.ExposedDropdownMenuBox
 import androidx.compose.material3.ExposedDropdownMenuDefaults
 import androidx.compose.material3.Icon
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Surface
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -48,10 +56,13 @@ import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.state.ToggleableState
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.tooling.preview.PreviewLightDark
 import androidx.compose.ui.unit.dp
 import dev.icerock.moko.resources.StringResource
+import ibeezx.komikku.ui.core.tonalCard
 import tachiyomi.core.common.preference.Preference
 import tachiyomi.core.common.preference.TriState
 import tachiyomi.core.common.preference.toggle
@@ -59,7 +70,6 @@ import tachiyomi.presentation.core.components.material.DISABLED_ALPHA
 import tachiyomi.presentation.core.components.material.Slider
 import tachiyomi.presentation.core.components.material.padding
 import tachiyomi.presentation.core.i18n.stringResource
-import tachiyomi.presentation.core.theme.header
 import tachiyomi.presentation.core.util.collectAsState
 import tachiyomi.presentation.core.util.secondaryItemAlpha
 
@@ -77,7 +87,8 @@ fun HeadingItem(labelRes: StringResource) {
 fun HeadingItem(text: String) {
     Text(
         text = text,
-        style = MaterialTheme.typography.header,
+        style = MaterialTheme.typography.titleSmall,
+        color = MaterialTheme.colorScheme.primary,
         modifier = Modifier
             .fillMaxWidth()
             .padding(
@@ -121,18 +132,11 @@ fun SortItem(label: String, sortDescending: Boolean?, onClick: () -> Unit) {
 fun BaseSortItem(label: String, icon: ImageVector?, onClick: () -> Unit) {
     BaseSettingsItem(
         label = label,
-        widget = {
-            if (icon != null) {
-                Icon(
-                    imageVector = icon,
-                    contentDescription = null,
-                    tint = MaterialTheme.colorScheme.primary,
-                )
-            } else {
-                Spacer(modifier = Modifier.size(24.dp))
-            }
-        },
         onClick = onClick,
+        selected = icon != null,
+        trailing = {
+            if (icon != null) Icon(imageVector = icon, contentDescription = null)
+        },
     )
 }
 
@@ -150,13 +154,19 @@ fun CheckboxItem(label: String, pref: Preference<Boolean>) {
 fun CheckboxItem(label: String, checked: Boolean, onClick: () -> Unit) {
     BaseSettingsItem(
         label = label,
-        widget = {
-            Checkbox(
+        trailing = {
+            Switch(
                 checked = checked,
                 onCheckedChange = null,
+                thumbContent = if (checked) {
+                    { Icon(Icons.Rounded.Check, contentDescription = null, modifier = Modifier.size(16.dp)) }
+                } else {
+                    null
+                },
             )
         },
         onClick = onClick,
+        interaction = Modifier.toggleable(value = checked, role = Role.Switch, onValueChange = { onClick() }),
     )
 }
 
@@ -171,6 +181,7 @@ fun RadioItem(label: String, selected: Boolean, onClick: () -> Unit) {
             )
         },
         onClick = onClick,
+        interaction = Modifier.selectable(selected = selected, role = Role.RadioButton, onClick = onClick),
     )
 }
 
@@ -194,10 +205,12 @@ fun SliderItem(
         onChange = onChange,
         titleStyle = labelStyle,
         pillColor = pillColor,
-        modifier = Modifier.padding(
-            horizontal = SettingsItemsPaddings.Horizontal,
-            vertical = SettingsItemsPaddings.Vertical,
-        ),
+        modifier = Modifier
+            .settingsCard()
+            .padding(
+                horizontal = SettingsItemsPaddings.Horizontal,
+                vertical = SettingsItemsPaddings.Vertical,
+            ),
     )
 }
 
@@ -340,12 +353,25 @@ fun TriStateItem(
     label: String,
     state: TriState,
     enabled: Boolean = true,
+    icon: ImageVector? = null,
     onClick: ((TriState) -> Unit)?,
 ) {
+    val containerColor = when (state) {
+        TriState.DISABLED -> MaterialTheme.colorScheme.surfaceContainerHighest
+        TriState.ENABLED_IS -> MaterialTheme.colorScheme.primaryContainer
+        TriState.ENABLED_NOT -> MaterialTheme.colorScheme.errorContainer
+    }
     Row(
         modifier = Modifier
-            .clickable(
+            .settingsCard(color = containerColor)
+            .triStateToggleable(
+                state = when (state) {
+                    TriState.DISABLED -> ToggleableState.Off
+                    TriState.ENABLED_IS -> ToggleableState.On
+                    TriState.ENABLED_NOT -> ToggleableState.Indeterminate
+                },
                 enabled = enabled && onClick != null,
+                role = Role.Checkbox,
                 onClick = {
                     when (state) {
                         TriState.DISABLED -> onClick?.invoke(TriState.ENABLED_IS)
@@ -363,28 +389,42 @@ fun TriStateItem(
         horizontalArrangement = Arrangement.spacedBy(MaterialTheme.padding.large),
     ) {
         val stateAlpha = if (enabled && onClick != null) 1f else DISABLED_ALPHA
+        val contentColor = when (state) {
+            TriState.DISABLED -> MaterialTheme.colorScheme.onSurface
+            TriState.ENABLED_IS -> MaterialTheme.colorScheme.onPrimaryContainer
+            TriState.ENABLED_NOT -> MaterialTheme.colorScheme.onErrorContainer
+        }.copy(alpha = stateAlpha)
 
-        Icon(
-            imageVector = when (state) {
-                TriState.DISABLED -> Icons.Rounded.CheckBoxOutlineBlank
-                TriState.ENABLED_IS -> Icons.Rounded.CheckBox
-                TriState.ENABLED_NOT -> Icons.Rounded.DisabledByDefault
-            },
-            contentDescription = null,
-            tint = if (!enabled || state == TriState.DISABLED) {
-                MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = stateAlpha)
-            } else {
-                when (onClick) {
-                    null -> MaterialTheme.colorScheme.onSurface.copy(alpha = DISABLED_ALPHA)
-                    else -> MaterialTheme.colorScheme.primary
-                }
-            },
-        )
+        // Filter icon in a tonal circle, only when the filter has its own
+        if (icon != null) {
+            Box(
+                modifier = Modifier
+                    .size(40.dp)
+                    .background(contentColor.copy(alpha = 0.12f * stateAlpha), CircleShape),
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(
+                    imageVector = icon,
+                    contentDescription = null,
+                    tint = contentColor,
+                    modifier = Modifier.size(20.dp),
+                )
+            }
+        }
         Text(
             text = label,
-            color = MaterialTheme.colorScheme.onSurface.copy(alpha = stateAlpha),
-            style = MaterialTheme.typography.bodyMedium,
+            color = contentColor,
+            style = MaterialTheme.typography.titleSmall,
+            modifier = Modifier.weight(1f),
         )
+        // Included, excluded or off
+        if (state != TriState.DISABLED) {
+            Icon(
+                imageVector = if (state == TriState.ENABLED_IS) Icons.Rounded.CheckCircle else Icons.Rounded.RemoveCircle,
+                contentDescription = null,
+                tint = contentColor,
+            )
+        }
     }
 }
 
@@ -415,21 +455,17 @@ fun IconItem(
             Icon(
                 painter = icon,
                 contentDescription = label,
-                tint = if (selected) {
-                    MaterialTheme.colorScheme.primary
-                } else {
-                    MaterialTheme.colorScheme.onSurface
-                },
             )
         },
         onClick = onClick,
+        selected = selected,
     )
 }
 // SY <--
 
 @Composable
 fun SettingsChipRow(labelRes: StringResource, content: @Composable FlowRowScope.() -> Unit) {
-    Column {
+    Column(modifier = Modifier.settingsCard()) {
         HeadingItem(labelRes)
         FlowRow(
             modifier = Modifier.padding(
@@ -465,12 +501,26 @@ fun SettingsIconGrid(labelRes: StringResource, content: LazyGridScope.() -> Unit
 @Composable
 private fun BaseSettingsItem(
     label: String,
-    widget: @Composable RowScope.() -> Unit,
+    widget: (@Composable RowScope.() -> Unit)? = null,
     onClick: () -> Unit,
+    selected: Boolean = false,
+    trailing: @Composable RowScope.() -> Unit = {},
+    interaction: Modifier = Modifier.clickable(onClick = onClick),
 ) {
+    val contentColor = if (selected) {
+        MaterialTheme.colorScheme.onPrimaryContainer
+    } else {
+        MaterialTheme.colorScheme.onSurface
+    }
+    val containerColor = if (selected) {
+        MaterialTheme.colorScheme.primaryContainer
+    } else {
+        MaterialTheme.colorScheme.surfaceContainerHighest
+    }
     Row(
         modifier = Modifier
-            .clickable(onClick = onClick)
+            .settingsCard(color = containerColor)
+            .then(interaction)
             .fillMaxWidth()
             .padding(
                 horizontal = SettingsItemsPaddings.Horizontal,
@@ -479,10 +529,32 @@ private fun BaseSettingsItem(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(24.dp),
     ) {
-        widget(this)
-        Text(
-            text = label,
-            style = MaterialTheme.typography.bodyMedium,
-        )
+        val row = this
+        CompositionLocalProvider(LocalContentColor provides contentColor) {
+            if (widget != null) {
+                Box(
+                    modifier = Modifier
+                        .size(40.dp)
+                        .background(contentColor.copy(alpha = 0.12f), CircleShape),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    row.widget()
+                }
+            }
+            Text(
+                text = label,
+                style = MaterialTheme.typography.titleSmall,
+                modifier = Modifier.weight(1f),
+            )
+            row.trailing()
+        }
     }
 }
+
+/** Row of the filter and settings sheets */
+@Composable
+private fun Modifier.settingsCard(
+    color: Color = MaterialTheme.colorScheme.surfaceContainerHighest,
+): Modifier = this
+    .tonalCard(color)
+    .heightIn(min = 64.dp)

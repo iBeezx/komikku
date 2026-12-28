@@ -1,47 +1,42 @@
 package eu.kanade.presentation.library
 
 import android.content.res.Configuration
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Refresh
-import androidx.compose.material3.Checkbox
+import androidx.compose.material.icons.outlined.Bookmark
+import androidx.compose.material.icons.outlined.DoneAll
+import androidx.compose.material.icons.outlined.Download
+import androidx.compose.material.icons.outlined.LocalFireDepartment
+import androidx.compose.material.icons.outlined.MarkChatUnread
+import androidx.compose.material.icons.outlined.PlayCircle
+import androidx.compose.material.icons.outlined.Schedule
+import androidx.compose.material.icons.outlined.Sync
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.res.painterResource
-import androidx.compose.ui.unit.dp
 import androidx.compose.ui.util.fastForEach
 import dev.icerock.moko.resources.StringResource
-import eu.kanade.presentation.category.visualName
 import eu.kanade.presentation.components.TabbedDialog
 import eu.kanade.presentation.components.TabbedDialogPaddings
-import eu.kanade.presentation.more.settings.widget.TriStateListDialog
 import eu.kanade.tachiyomi.R
 import eu.kanade.tachiyomi.ui.library.LibrarySettingsScreenModel
 import kotlinx.collections.immutable.persistentListOf
 import kotlinx.collections.immutable.toImmutableList
 import kotlinx.coroutines.flow.map
 import tachiyomi.core.common.preference.TriState
-import tachiyomi.core.common.preference.toggle
 import tachiyomi.domain.category.model.Category
 import tachiyomi.domain.library.model.LibraryDisplayMode
 import tachiyomi.domain.library.model.LibraryGroup
@@ -56,11 +51,9 @@ import tachiyomi.presentation.core.components.CheckboxItem
 import tachiyomi.presentation.core.components.HeadingItem
 import tachiyomi.presentation.core.components.IconItem
 import tachiyomi.presentation.core.components.SettingsChipRow
-import tachiyomi.presentation.core.components.SettingsItemsPaddings
 import tachiyomi.presentation.core.components.SliderItem
 import tachiyomi.presentation.core.components.SortItem
 import tachiyomi.presentation.core.components.TriStateItem
-import tachiyomi.presentation.core.components.material.TextButton
 import tachiyomi.presentation.core.i18n.stringResource
 import tachiyomi.presentation.core.util.collectAsState
 
@@ -129,6 +122,7 @@ private fun ColumnScope.FilterPage(
 
     TriStateItem(
         label = stringResource(MR.strings.label_downloaded),
+        icon = Icons.Outlined.Download,
         state = if (downloadedOnly) {
             TriState.ENABLED_IS
         } else {
@@ -140,24 +134,28 @@ private fun ColumnScope.FilterPage(
     val filterUnread by screenModel.libraryPreferences.filterUnread.collectAsState()
     TriStateItem(
         label = stringResource(MR.strings.action_filter_unread),
+        icon = Icons.Outlined.MarkChatUnread,
         state = filterUnread,
         onClick = { screenModel.toggleFilter(LibraryPreferences::filterUnread) },
     )
     val filterStarted by screenModel.libraryPreferences.filterStarted.collectAsState()
     TriStateItem(
         label = stringResource(MR.strings.label_started),
+        icon = Icons.Outlined.PlayCircle,
         state = filterStarted,
         onClick = { screenModel.toggleFilter(LibraryPreferences::filterStarted) },
     )
     val filterBookmarked by screenModel.libraryPreferences.filterBookmarked.collectAsState()
     TriStateItem(
         label = stringResource(MR.strings.action_filter_bookmarked),
+        icon = Icons.Outlined.Bookmark,
         state = filterBookmarked,
         onClick = { screenModel.toggleFilter(LibraryPreferences::filterBookmarked) },
     )
     val filterCompleted by screenModel.libraryPreferences.filterCompleted.collectAsState()
     TriStateItem(
         label = stringResource(MR.strings.completed),
+        icon = Icons.Outlined.DoneAll,
         state = filterCompleted,
         onClick = { screenModel.toggleFilter(LibraryPreferences::filterCompleted) },
     )
@@ -168,6 +166,7 @@ private fun ColumnScope.FilterPage(
         val filterIntervalCustom by screenModel.libraryPreferences.filterIntervalCustom.collectAsState()
         TriStateItem(
             label = stringResource(MR.strings.action_filter_interval_custom),
+            icon = Icons.Outlined.Schedule,
             state = filterIntervalCustom,
             onClick = { screenModel.toggleFilter(LibraryPreferences::filterIntervalCustom) },
         )
@@ -176,17 +175,11 @@ private fun ColumnScope.FilterPage(
     val filterLewd by screenModel.libraryPreferences.filterLewd.collectAsState()
     TriStateItem(
         label = stringResource(SYMR.strings.lewd),
+        icon = Icons.Outlined.LocalFireDepartment,
         state = filterLewd,
         onClick = { screenModel.toggleFilter(LibraryPreferences::filterLewd) },
     )
     // SY <--
-
-    // KMK -->
-    CategoriesFilter(
-        libraryPreferences = screenModel.libraryPreferences,
-        categories = categories,
-    )
-    // KMK <--
 
     val trackers by screenModel.trackersFlow.collectAsState()
     when (trackers.size) {
@@ -198,6 +191,7 @@ private fun ColumnScope.FilterPage(
             val filterTracker by screenModel.libraryPreferences.filterTracking(service.id.toInt()).collectAsState()
             TriStateItem(
                 label = stringResource(MR.strings.action_filter_tracked),
+                icon = Icons.Outlined.Sync,
                 state = filterTracker,
                 onClick = { screenModel.toggleTracker(service.id.toInt()) },
             )
@@ -465,58 +459,3 @@ private fun ColumnScope.GroupPage(
     }
 }
 // SY <--
-
-// KMK -->
-@Composable
-private fun CategoriesFilter(
-    libraryPreferences: LibraryPreferences,
-    categories: List<Category>,
-) {
-    val filterCategories by libraryPreferences.filterCategories.collectAsState()
-
-    val filterCategoriesInclude = libraryPreferences.filterCategoriesInclude
-    val filterCategoriesExclude = libraryPreferences.filterCategoriesExclude
-    val included by filterCategoriesInclude.collectAsState()
-    val excluded by filterCategoriesExclude.collectAsState()
-
-    var showCategoriesDialog by rememberSaveable { mutableStateOf(false) }
-    if (showCategoriesDialog) {
-        TriStateListDialog(
-            title = stringResource(MR.strings.categories),
-            message = stringResource(KMR.strings.pref_library_filter_categories_details),
-            items = categories,
-            initialChecked = included.mapNotNull { id -> categories.find { it.id.toString() == id } },
-            initialInversed = excluded.mapNotNull { id -> categories.find { it.id.toString() == id } },
-            itemLabel = { it.visualName },
-            onDismissRequest = { showCategoriesDialog = false },
-            onValueChanged = { newIncluded, newExcluded ->
-                filterCategoriesInclude.set(newIncluded.map { it.id.toString() }.toSet())
-                filterCategoriesExclude.set(newExcluded.map { it.id.toString() }.toSet())
-                showCategoriesDialog = false
-            },
-        )
-    }
-
-    Row(
-        modifier = Modifier
-            .clickable(onClick = { libraryPreferences.filterCategories.toggle() })
-            .fillMaxWidth()
-            .padding(horizontal = SettingsItemsPaddings.Horizontal),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(24.dp),
-    ) {
-        Checkbox(
-            checked = filterCategories,
-            onCheckedChange = null,
-        )
-        Text(
-            text = stringResource(MR.strings.categories),
-            style = MaterialTheme.typography.bodyMedium,
-        )
-        Spacer(Modifier.weight(1f))
-        TextButton(onClick = { showCategoriesDialog = true }) {
-            Text(stringResource(MR.strings.action_edit))
-        }
-    }
-}
-// KMK <--

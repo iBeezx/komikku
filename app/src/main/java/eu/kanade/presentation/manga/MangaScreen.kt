@@ -22,15 +22,17 @@ import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material3.ContainedLoadingIndicator
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.FabPosition
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SmallExtendedFloatingActionButton
-import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.material3.animateFloatingActionButton
@@ -59,6 +61,7 @@ import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
+import androidx.compose.ui.unit.dp
 import androidx.compose.ui.util.fastAll
 import androidx.compose.ui.util.fastAny
 import androidx.compose.ui.util.fastMap
@@ -110,6 +113,10 @@ import exh.ui.metadata.adapters.LanraragiDescription
 import exh.ui.metadata.adapters.MangaDexDescription
 import exh.ui.metadata.adapters.NHentaiDescription
 import exh.ui.metadata.adapters.PururinDescription
+import ibeezx.komikku.ui.MangaFavoriteButton
+import ibeezx.komikku.ui.MangaProgressCard
+import ibeezx.komikku.ui.MangaQuickActions
+import ibeezx.komikku.ui.core.SnackbarHost
 import tachiyomi.domain.chapter.model.Chapter
 import tachiyomi.domain.chapter.service.missingChaptersCount
 import tachiyomi.domain.library.service.LibraryPreferences
@@ -344,6 +351,7 @@ fun MangaScreen(
     }
 }
 
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 private fun MangaScreenSmallImpl(
     state: MangaScreenModel.State.Success,
@@ -530,6 +538,7 @@ private fun MangaScreenSmallImpl(
                 chapters.fastAny { !it.chapter.read } && !isAnySelected
             }
             SmallExtendedFloatingActionButton(
+                shape = CircleShape,
                 text = {
                     val isReading = remember(state.chapters) {
                         state.chapters.fastAny { it.chapter.read }
@@ -588,8 +597,15 @@ private fun MangaScreenSmallImpl(
     ) { contentPadding ->
         val topPadding = contentPadding.calculateTopPadding()
 
+        // First visit: nothing to show yet, so a placeholder instead of empty fields
+        val loadingInfo = state.isRefreshingData && !state.manga.initialized
+        val loadingChapters = state.isRefreshingData && state.chapters.isEmpty()
+        val showPlaceholder = loadingInfo || loadingChapters
+        val fadeInSpec = MaterialTheme.motionScheme.slowEffectsSpec<Float>()
+
         PullRefresh(
-            refreshing = state.isRefreshingData,
+            // The placeholder is the indicator of the first load, pulling is for later or cached refreshes
+            refreshing = state.isRefreshingData && !showPlaceholder,
             onRefresh = onRefresh,
             enabled = !isAnySelected,
             indicatorPadding = PaddingValues(top = topPadding),
@@ -630,157 +646,179 @@ private fun MangaScreenSmallImpl(
                             onCoverLoaded = onCoverLoaded,
                             coverRatio = coverRatio,
                             // KMK <--
-                        )
-                    }
-
-                    item(
-                        key = MangaScreenItem.ACTION_ROW,
-                        contentType = MangaScreenItem.ACTION_ROW,
-                    ) {
-                        MangaActionRow(
-                            favorite = state.manga.favorite,
-                            trackingCount = state.trackingCount,
-                            nextUpdate = nextUpdate,
-                            isUserIntervalMode = state.manga.fetchInterval < 0,
-                            onAddToLibraryClicked = onAddToLibraryClicked,
-                            onWebViewClicked = onWebViewClicked,
-                            onWebViewLongClicked = onWebViewLongClicked,
-                            onTrackingClicked = onTrackingClicked,
-                            onEditIntervalClicked = onEditIntervalClicked,
-                            onEditCategory = onEditCategoryClicked,
-                            // SY -->
-                            onMergeClicked = onMergeClicked.takeUnless { state.showMergeInOverflow },
-                            // SY <--
-                            // KMK -->
-                            status = state.manga.status,
-                            interval = state.manga.fetchInterval,
-                            // KMK <--
-                        )
-                    }
-
-                    // SY -->
-                    if (metadataDescription != null) {
-                        item(
-                            key = MangaScreenItem.METADATA_INFO,
-                            contentType = MangaScreenItem.METADATA_INFO,
-                        ) {
-                            metadataDescription(
-                                state,
-                                onMetadataViewerClicked,
-                            ) {
-                                onSearch(it, false)
-                            }
-                        }
-                    }
-                    // SY <--
-
-                    item(
-                        key = MangaScreenItem.DESCRIPTION_WITH_TAG,
-                        contentType = MangaScreenItem.DESCRIPTION_WITH_TAG,
-                    ) {
-                        ExpandableMangaDescription(
-                            defaultExpandState = state.isFromSource && !state.manga.favorite,
-                            description = state.manga.description,
-                            tagsProvider = { state.manga.genre },
-                            notes = state.manga.notes,
-                            onTagSearch = onTagSearch,
-                            onCopyTagToClipboard = onCopyTagToClipboard,
-                            onEditNotes = onEditNotesClicked,
-                            // SY -->
-                            doSearch = onSearch,
-                            searchMetadataChips = remember(state.meta, state.source.id, state.manga.genre) {
-                                SearchMetadataChips(state.meta, state.source.id, state.manga.genre)
+                            favoriteButton = {
+                                MangaFavoriteButton(
+                                    favorite = state.manga.favorite,
+                                    onClick = onAddToLibraryClicked,
+                                    onLongClick = onEditCategoryClicked,
+                                )
                             },
-                            // SY <--
+                        )
+                        MangaQuickActions(
+                            status = state.manga.status,
+                            tracking = state.trackingCount > 0,
+                            onTrackingClick = onTrackingClicked,
+                            onIntervalClick = onEditIntervalClicked,
+                            onWebViewClick = onWebViewClicked,
+                            onWebViewLongClick = onWebViewLongClicked,
+                            onMergeClick = onMergeClicked.takeUnless { state.showMergeInOverflow },
                         )
                     }
 
-                    // KMK -->
-                    if (state.source !is StubSource &&
-                        relatedMangasEnabled &&
-                        state.manga.source != MERGED_SOURCE_ID
-                    ) {
-                        if (expandRelatedMangas) {
-                            if (state.relatedMangasSorted?.isNotEmpty() != false) {
-                                item { HorizontalDivider() }
-                                item(
-                                    key = MangaScreenItem.RELATED_MANGAS,
-                                    contentType = MangaScreenItem.RELATED_MANGAS,
-                                ) {
-                                    Column {
-                                        RelatedMangaTitle(
-                                            title = stringResource(KMR.strings.pref_source_related_mangas),
-                                            subtitle = null,
-                                            onClick = onRelatedMangasScreenClick,
-                                            onLongClick = null,
-                                            modifier = Modifier
-                                                .padding(horizontal = MaterialTheme.padding.medium),
-                                        )
-                                        RelatedMangasRow(
-                                            relatedMangas = state.relatedMangasSorted,
-                                            getMangaState = getMangaState,
-                                            onMangaClick = onRelatedMangaClick,
-                                            onMangaLongClick = onRelatedMangaLongClick,
-                                        )
-                                    }
-                                }
-                                item { HorizontalDivider() }
-                            }
-                        } else if (!showRelatedMangasInOverflow) {
-                            item(
-                                key = MangaScreenItem.RELATED_MANGAS,
-                                contentType = MangaScreenItem.RELATED_MANGAS,
-                            ) {
-                                OutlinedButtonWithArrow(
-                                    text = stringResource(KMR.strings.pref_source_related_mangas)
-                                        .uppercase(),
-                                    onClick = onRelatedMangasScreenClick,
+                    if (!loadingInfo && !loadingChapters) {
+                        item(
+                            key = "progress_card",
+                            contentType = "progress_card",
+                        ) {
+                            Box(Modifier.animateItem(fadeInSpec = fadeInSpec, fadeOutSpec = null)) {
+                                MangaProgressCard(
+                                    readCount = remember(state.chapters) { state.chapters.count { it.chapter.read } },
+                                    totalCount = state.chapters.size,
                                 )
                             }
                         }
                     }
-                    // KMK <--
 
-                    // SY -->
-                    if (!state.showRecommendationsInOverflow || state.showMergeWithAnother) {
+                    if (!loadingInfo) {
+                        // SY -->
+                        if (metadataDescription != null) {
+                            item(
+                                key = MangaScreenItem.METADATA_INFO,
+                                contentType = MangaScreenItem.METADATA_INFO,
+                            ) {
+                                metadataDescription(
+                                    state,
+                                    onMetadataViewerClicked,
+                                ) {
+                                    onSearch(it, false)
+                                }
+                            }
+                        }
+                        // SY <--
+
                         item(
-                            key = MangaScreenItem.INFO_BUTTONS,
-                            contentType = MangaScreenItem.INFO_BUTTONS,
+                            key = MangaScreenItem.DESCRIPTION_WITH_TAG,
+                            contentType = MangaScreenItem.DESCRIPTION_WITH_TAG,
                         ) {
-                            MangaInfoButtons(
-                                showRecommendsButton = !state.showRecommendationsInOverflow,
-                                showMergeWithAnotherButton = state.showMergeWithAnother,
-                                onRecommendClicked = onRecommendClicked,
-                                onMergeWithAnotherClicked = onMergeWithAnotherClicked,
+                            Box(Modifier.animateItem(fadeInSpec = fadeInSpec, fadeOutSpec = null)) {
+                                ExpandableMangaDescription(
+                                    defaultExpandState = state.isFromSource && !state.manga.favorite,
+                                    description = state.manga.description,
+                                    tagsProvider = { state.manga.genre },
+                                    notes = state.manga.notes,
+                                    onTagSearch = onTagSearch,
+                                    onCopyTagToClipboard = onCopyTagToClipboard,
+                                    onEditNotes = onEditNotesClicked,
+                                    // SY -->
+                                    doSearch = onSearch,
+                                    searchMetadataChips = remember(state.meta, state.source.id, state.manga.genre) {
+                                        SearchMetadataChips(state.meta, state.source.id, state.manga.genre)
+                                    },
+                                    // SY <--
+                                )
+                            }
+                        }
+
+                        // KMK -->
+                        if (state.source !is StubSource &&
+                            relatedMangasEnabled &&
+                            state.manga.source != MERGED_SOURCE_ID
+                        ) {
+                            if (expandRelatedMangas) {
+                                if (state.relatedMangasSorted?.isNotEmpty() != false) {
+                                    item { HorizontalDivider() }
+                                    item(
+                                        key = MangaScreenItem.RELATED_MANGAS,
+                                        contentType = MangaScreenItem.RELATED_MANGAS,
+                                    ) {
+                                        Column {
+                                            RelatedMangaTitle(
+                                                title = stringResource(KMR.strings.pref_source_related_mangas),
+                                                subtitle = null,
+                                                onClick = onRelatedMangasScreenClick,
+                                                onLongClick = null,
+                                                modifier = Modifier
+                                                    .padding(horizontal = MaterialTheme.padding.medium),
+                                            )
+                                            RelatedMangasRow(
+                                                relatedMangas = state.relatedMangasSorted,
+                                                getMangaState = getMangaState,
+                                                onMangaClick = onRelatedMangaClick,
+                                                onMangaLongClick = onRelatedMangaLongClick,
+                                            )
+                                        }
+                                    }
+                                    item { HorizontalDivider() }
+                                }
+                            } else if (!showRelatedMangasInOverflow) {
+                                item(
+                                    key = MangaScreenItem.RELATED_MANGAS,
+                                    contentType = MangaScreenItem.RELATED_MANGAS,
+                                ) {
+                                    OutlinedButtonWithArrow(
+                                        text = stringResource(KMR.strings.pref_source_related_mangas)
+                                            .uppercase(),
+                                        onClick = onRelatedMangasScreenClick,
+                                    )
+                                }
+                            }
+                        }
+                        // KMK <--
+
+                        // SY -->
+                        if (!state.showRecommendationsInOverflow || state.showMergeWithAnother) {
+                            item(
+                                key = MangaScreenItem.INFO_BUTTONS,
+                                contentType = MangaScreenItem.INFO_BUTTONS,
+                            ) {
+                                MangaInfoButtons(
+                                    showRecommendsButton = !state.showRecommendationsInOverflow,
+                                    showMergeWithAnotherButton = state.showMergeWithAnother,
+                                    onRecommendClicked = onRecommendClicked,
+                                    onMergeWithAnotherClicked = onMergeWithAnotherClicked,
+                                )
+                            }
+                        }
+
+                        if (state.pagePreviewsState !is PagePreviewState.Unused && previewsRowCount > 0) {
+                            PagePreviewItems(
+                                pagePreviewState = state.pagePreviewsState,
+                                onOpenPage = onOpenPagePreview,
+                                onMorePreviewsClicked = onMorePreviewsClicked,
+                                maxWidth = maxWidth,
+                                setMaxWidth = { maxWidth = it },
+                                rowCount = previewsRowCount,
                             )
                         }
+                        // SY <--
                     }
 
-                    if (state.pagePreviewsState !is PagePreviewState.Unused && previewsRowCount > 0) {
-                        PagePreviewItems(
-                            pagePreviewState = state.pagePreviewsState,
-                            onOpenPage = onOpenPagePreview,
-                            onMorePreviewsClicked = onMorePreviewsClicked,
-                            maxWidth = maxWidth,
-                            setMaxWidth = { maxWidth = it },
-                            rowCount = previewsRowCount,
-                        )
-                    }
-                    // SY <--
-
-                    item(
-                        key = MangaScreenItem.CHAPTER_HEADER,
-                        contentType = MangaScreenItem.CHAPTER_HEADER,
-                    ) {
-                        val missingChapterCount = remember(chapters) {
-                            chapters.map { it.chapter.chapterNumber }.missingChaptersCount()
+                    if (loadingInfo || loadingChapters) {
+                        item(key = "first_load", contentType = "first_load") {
+                            Box(
+                                modifier = Modifier.fillMaxWidth().padding(vertical = 48.dp),
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                ContainedLoadingIndicator()
+                            }
                         }
-                        ChapterHeader(
-                            enabled = !isAnySelected,
-                            chapterCount = chapters.size,
-                            missingChapterCount = missingChapterCount,
-                            onClick = onFilterClicked,
-                        )
+                    } else {
+                        item(
+                            key = MangaScreenItem.CHAPTER_HEADER,
+                            contentType = MangaScreenItem.CHAPTER_HEADER,
+                        ) {
+                            Box(Modifier.animateItem(fadeInSpec = fadeInSpec, fadeOutSpec = null)) {
+                                val missingChapterCount = remember(chapters) {
+                                    chapters.map { it.chapter.chapterNumber }.missingChaptersCount()
+                                }
+                                ChapterHeader(
+                                    enabled = !isAnySelected,
+                                    chapterCount = chapters.size,
+                                    missingChapterCount = missingChapterCount,
+                                    onClick = onFilterClicked,
+                                )
+                            }
+                        }
                     }
 
                     sharedChapterItems(
@@ -986,6 +1024,7 @@ private fun MangaScreenLargeImpl(
                 chapters.fastAny { !it.chapter.read } && !isAnySelected
             }
             SmallExtendedFloatingActionButton(
+                shape = CircleShape,
                 text = {
                     val isReading = remember(state.chapters) {
                         state.chapters.fastAny { it.chapter.read }
@@ -1082,6 +1121,10 @@ private fun MangaScreenLargeImpl(
                             onCoverLoaded = onCoverLoaded,
                             coverRatio = coverRatio,
                             // KMK <--
+                        )
+                        MangaProgressCard(
+                            readCount = remember(state.chapters) { state.chapters.count { it.chapter.read } },
+                            totalCount = state.chapters.size,
                         )
                         MangaActionRow(
                             favorite = state.manga.favorite,

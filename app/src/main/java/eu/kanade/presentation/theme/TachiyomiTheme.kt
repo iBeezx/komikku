@@ -5,11 +5,14 @@ import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.MaterialExpressiveTheme
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.MotionScheme
+import androidx.compose.material3.Shapes
 import androidx.compose.material3.Typography
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontWeight
 import com.materialkolor.DynamicMaterialExpressiveTheme
 import eu.kanade.domain.ui.UiPreferences
 import eu.kanade.domain.ui.model.AppTheme
@@ -35,6 +38,7 @@ import eu.kanade.presentation.theme.colorscheme.TealTurqoiseColorScheme
 import eu.kanade.presentation.theme.colorscheme.TidalWaveColorScheme
 import eu.kanade.presentation.theme.colorscheme.YinYangColorScheme
 import eu.kanade.presentation.theme.colorscheme.YotsubaColorScheme
+import ibeezx.komikku.ui.core.ForkShapes
 import uy.kohesive.injekt.Injekt
 import uy.kohesive.injekt.api.get
 
@@ -69,6 +73,7 @@ fun TachiyomiTheme(
         val isAmoled = amoled ?: uiPreferences.themeDarkAmoled.get()
         DynamicMaterialExpressiveTheme(
             seedColor = seedColor,
+            motionScheme = MotionScheme.expressive(),
             isAmoled = isAmoled,
             style = uiPreferences.themeCoverBasedStyle.get(),
             typography = typography,
@@ -103,9 +108,27 @@ private fun BaseTachiyomiTheme(
                 isAmoled = isAmoled,
             )
         },
+        motionScheme = ExpressiveMotionScheme,
+        // Emphasized titles
+        typography = ExpressiveTypography,
+        shapes = ExpressiveShapes,
         content = content,
     )
 }
+
+private val ExpressiveMotionScheme = MotionScheme.expressive()
+private val ExpressiveTypography = Typography().run {
+    copy(
+        headlineSmall = headlineSmall.copy(fontWeight = FontWeight.Bold),
+        titleLarge = titleLarge.copy(fontWeight = FontWeight.Bold),
+        titleMedium = titleMedium.copy(fontWeight = FontWeight.SemiBold),
+    )
+}
+private val ExpressiveShapes = Shapes(
+    extraSmall = ForkShapes.extraSmall,
+    small = ForkShapes.small,
+    medium = ForkShapes.card,
+)
 
 private fun getThemeColorScheme(
     context: Context,

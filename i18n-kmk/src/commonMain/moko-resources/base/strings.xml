@@ -229,7 +229,7 @@
     <string name="discord_status_scrolling">Scrolling through</string>
     <string name="discord_status_messing">Messing around with</string>
     <string name="discord_download_button">Read on %s</string>
-    <string name="discord_app_description">Komikku - a manga reader app</string>
+    <string name="discord_app_description">Taison - a manga reader app</string>
     <!-- Discord RPC Customization -->
     <string name="pref_category_discord_customization">Discord Customization</string>
     <string name="pref_discord_custom_message">Custom Message</string>
@@ -244,4 +244,20 @@
     <string name="pref_discord_show_download_button_summary">Displays a button to download the app</string>
     <string name="pref_discord_show_discord_button">Show Discord Button</string>
     <string name="pref_discord_show_discord_button_summary">Displays a button to join the Discord server</string>
+    <string name="manga_reading_progress">%1$d of %2$d chapters read</string>
+    <string name="manga_description_title">Description</string>
+    <string name="suggestions_tab">For you</string>
+    <string name="suggestions_refresh">Refresh suggestions</string>
+    <string name="suggestions_all">Suggestions</string>
+    <string name="suggestions_continue">Continue reading</string>
+    <string name="suggestions_because">Because you read %1$s</string>
+    <string name="suggestions_latest">Recently updated</string>
+    <string name="suggestions_popular">Popular</string>
+    <string name="suggestions_empty">No suggestions yet. Install a source or check your connection, then pull to refresh.</string>
+    <string name="suggestions_chapter">Chapter %1$s</string>
+    <string name="suggestions_view_all">See all</string>
+    <string name="suggestions_hide">Stop recommending</string>
+    <string name="suggestions_hidden">Removed from recommendations</string>
+    <string name="suggestions_undo">Undo</string>
+    <string name="suggestions_restore">Restore hidden (%1$d)</string>
 </resources>

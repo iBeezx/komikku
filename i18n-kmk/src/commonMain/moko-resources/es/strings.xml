@@ -182,4 +182,20 @@
     <string name="pref_discord_show_download_button">Mostrar botón de descarga</string>
     <string name="pref_discord_show_download_button_summary">Muestra un botón para descargar la aplicación</string>
     <string name="pref_discord_show_discord_button">Mostrar botón de Discord</string>
+    <string name="manga_reading_progress">%1$d de %2$d capítulos leídos</string>
+    <string name="manga_description_title">Descripción</string>
+    <string name="suggestions_tab">Para ti</string>
+    <string name="suggestions_refresh">Actualizar sugerencias</string>
+    <string name="suggestions_all">Sugerencias</string>
+    <string name="suggestions_continue">Seguir leyendo</string>
+    <string name="suggestions_because">Porque leíste %1$s</string>
+    <string name="suggestions_latest">Actualizados hace poco</string>
+    <string name="suggestions_popular">Populares</string>
+    <string name="suggestions_empty">Todavía no hay sugerencias. Instala una fuente o revisa tu conexión y desliza para actualizar.</string>
+    <string name="suggestions_chapter">Capítulo %1$s</string>
+    <string name="suggestions_view_all">Ver todo</string>
+    <string name="suggestions_hide">No recomendar más</string>
+    <string name="suggestions_hidden">Ya no se va a recomendar</string>
+    <string name="suggestions_undo">Deshacer</string>
+    <string name="suggestions_restore">Restaurar ocultas (%1$d)</string>
 </resources>

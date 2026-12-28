@@ -42,6 +42,7 @@ import eu.kanade.tachiyomi.util.system.isPreviewBuildType
 import eu.kanade.tachiyomi.util.system.isReleaseBuildType
 import eu.kanade.tachiyomi.util.system.toast
 import eu.kanade.tachiyomi.util.system.updaterEnabled
+import ibeezx.komikku.ui.core.tonalCard
 import kotlinx.coroutines.launch
 import logcat.LogPriority
 import tachiyomi.core.common.util.lang.withIOContext
@@ -97,6 +98,7 @@ class AboutScreen : Screen() {
 
                 item {
                     TextPreferenceWidget(
+                        modifier = Modifier.tonalCard(),
                         title = stringResource(MR.strings.version),
                         subtitle = getVersionName(withBuildDate = true),
                         onPreferenceClick = {
@@ -109,6 +111,7 @@ class AboutScreen : Screen() {
                 if (updaterEnabled) {
                     item {
                         TextPreferenceWidget(
+                            modifier = Modifier.tonalCard(),
                             title = stringResource(MR.strings.check_for_updates),
                             widget = {
                                 AnimatedVisibility(visible = isCheckingUpdates) {
@@ -148,6 +151,7 @@ class AboutScreen : Screen() {
                 // KMK -->
                 item {
                     TextPreferenceWidget(
+                        modifier = Modifier.tonalCard(),
                         title = stringResource(MR.strings.whats_new),
                         widget = {
                             AnimatedVisibility(visible = isCheckingWhatsNew) {
@@ -186,6 +190,7 @@ class AboutScreen : Screen() {
                 if (isReleaseBuildType || isDebugBuildType) {
                     item {
                         TextPreferenceWidget(
+                            modifier = Modifier.tonalCard(),
                             title = stringResource(KMR.strings.whats_coming),
                             widget = {
                                 AnimatedVisibility(visible = isCheckingWhatsComing) {
@@ -226,6 +231,7 @@ class AboutScreen : Screen() {
 
                 item {
                     TextPreferenceWidget(
+                        modifier = Modifier.tonalCard(),
                         title = stringResource(MR.strings.help_translate),
                         onPreferenceClick = {
                             uriHandler.openUri(
@@ -237,6 +243,7 @@ class AboutScreen : Screen() {
 
                 item {
                     TextPreferenceWidget(
+                        modifier = Modifier.tonalCard(),
                         title = stringResource(MR.strings.licenses),
                         onPreferenceClick = { navigator.push(OpenSourceLicensesScreen()) },
                     )
@@ -244,6 +251,7 @@ class AboutScreen : Screen() {
 
                 item {
                     TextPreferenceWidget(
+                        modifier = Modifier.tonalCard(),
                         title = stringResource(MR.strings.privacy_policy),
                         onPreferenceClick = { uriHandler.openUri("https://komikku-app.github.io/privacy/") },
                     )

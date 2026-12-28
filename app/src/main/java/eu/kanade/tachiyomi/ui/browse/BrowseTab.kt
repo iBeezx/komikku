@@ -29,6 +29,8 @@ import eu.kanade.tachiyomi.ui.browse.feed.feedTab
 import eu.kanade.tachiyomi.ui.browse.migration.sources.migrateSourceTab
 import eu.kanade.tachiyomi.ui.browse.source.globalsearch.GlobalSearchScreen
 import eu.kanade.tachiyomi.ui.browse.source.sourcesTab
+import eu.kanade.tachiyomi.ui.browse.suggestions.SuggestionsScreenModel
+import eu.kanade.tachiyomi.ui.browse.suggestions.suggestionsTab
 import eu.kanade.tachiyomi.ui.main.MainActivity
 import kotlinx.collections.immutable.persistentListOf
 import kotlinx.coroutines.channels.BufferOverflow
@@ -84,11 +86,13 @@ data object BrowseTab : Tab {
         val feedScreenModel = rememberScreenModel { FeedScreenModel() }
         val bulkFavoriteScreenModel = rememberScreenModel { BulkFavoriteScreenModel() }
         // KMK <--
+        val suggestionsScreenModel = rememberScreenModel { SuggestionsScreenModel() }
 
         // SY -->
         val tabs = when {
             hideFeedTab ->
                 persistentListOf(
+                    suggestionsTab(suggestionsScreenModel),
                     sourcesTab(),
                     extensionsTab(extensionsScreenModel),
                     migrateSourceTab(),
@@ -96,6 +100,7 @@ data object BrowseTab : Tab {
 
             feedTabInFront ->
                 persistentListOf(
+                    suggestionsTab(suggestionsScreenModel),
                     feedTab(
                         // KMK -->
                         feedScreenModel,
@@ -109,6 +114,7 @@ data object BrowseTab : Tab {
 
             else ->
                 persistentListOf(
+                    suggestionsTab(suggestionsScreenModel),
                     sourcesTab(),
                     feedTab(
                         // KMK -->
@@ -137,7 +143,10 @@ data object BrowseTab : Tab {
         )
         LaunchedEffect(Unit) {
             switchToExtensionTabChannel.receiveAsFlow()
-                .collectLatest { state.scrollToPage(/* SY --> */2/* SY <-- */) }
+                .collectLatest {
+                    val index = tabs.indexOfFirst { tab -> tab.titleRes == MR.strings.label_extensions }
+                    if (index >= 0) state.scrollToPage(index)
+                }
         }
 
         LaunchedEffect(Unit) {

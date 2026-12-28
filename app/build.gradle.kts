@@ -105,7 +105,6 @@ android {
         // KMK -->
         getByName("preview").res.directories.add("src/beta/res")
         // KMK <--
-        getByName("benchmark").res.directories.add("src/debug/res")
     }
 
     splits {

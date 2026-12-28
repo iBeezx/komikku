@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.ElevatedSuggestionChip
 import androidx.compose.material3.LocalMinimumInteractiveComponentSize
 import androidx.compose.material3.MaterialTheme
@@ -175,6 +176,7 @@ fun TagsChip(
             if (borderM3 != null || pureDarkMode) {
                 // KMK <--
                 SuggestionChip(
+                    shape = CircleShape,
                     modifier = modifier,
                     onClick = onClick,
                     label = {
@@ -194,6 +196,7 @@ fun TagsChip(
                 )
             } else {
                 ElevatedSuggestionChip(
+                    shape = CircleShape,
                     modifier = modifier,
                     onClick = onClick,
                     label = {
@@ -212,6 +215,7 @@ fun TagsChip(
             // KMK <--
         } else {
             SuggestionChip(
+                shape = CircleShape,
                 modifier = modifier,
                 label = {
                     Text(
