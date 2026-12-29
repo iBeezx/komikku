@@ -35,10 +35,10 @@ index c0ffc176e..ecbada40f 100644
                  icon = Icons.AutoMirrored.Outlined.HelpOutline,
 diff --git a/app/src/main/java/ibeezx/komikku/linking/Batch.kt b/app/src/main/java/ibeezx/komikku/linking/Batch.kt
 new file mode 100644
-index 000000000..4c74baa4b
+index 000000000..655ccc25d
 --- /dev/null
 +++ b/app/src/main/java/ibeezx/komikku/linking/Batch.kt
-@@ -0,0 +1,63 @@
+@@ -0,0 +1,66 @@
 +package ibeezx.komikku.linking
 +
 +import exh.log.xLogE
@@ -51,6 +51,9 @@ index 000000000..4c74baa4b
 +private const val MAX_WAITS = 3
 +private val PAUSE = 2.seconds
 +private val COOL_DOWN = 60.seconds
++
++// xLogE is an extension of Any, and a top-level function has no receiver to call it on
++private object BatchLog
 +
 +/**
 + * Works through [items], keeping the phone awake as little as possible: it only waits when failures
@@ -74,7 +77,7 @@ index 000000000..4c74baa4b
 +        throw e
 +    } catch (e: Throwable) {
 +        // Throwable: an outdated extension throws Errors
-+        xLogE("Batch item failed", e)
++        BatchLog.xLogE("Batch item failed", e)
 +        false
 +    }
 +
