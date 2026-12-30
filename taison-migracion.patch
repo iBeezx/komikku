@@ -1552,7 +1552,7 @@ index b9c803b5a..44198ec2e 100644
              val toDownloads: Boolean,
              // KMK -->
 diff --git a/app/src/main/java/eu/kanade/tachiyomi/ui/libraryUpdateError/LibraryUpdateErrorScreen.kt b/app/src/main/java/eu/kanade/tachiyomi/ui/libraryUpdateError/LibraryUpdateErrorScreen.kt
-index 0987a0b9c..8dc458d6a 100644
+index 0987a0b9c..7ddc3e6c1 100644
 --- a/app/src/main/java/eu/kanade/tachiyomi/ui/libraryUpdateError/LibraryUpdateErrorScreen.kt
 +++ b/app/src/main/java/eu/kanade/tachiyomi/ui/libraryUpdateError/LibraryUpdateErrorScreen.kt
 @@ -3,13 +3,23 @@ package eu.kanade.tachiyomi.ui.libraryUpdateError
@@ -1579,7 +1579,7 @@ index 0987a0b9c..8dc458d6a 100644
  
  class LibraryUpdateErrorScreen : Screen() {
  
-@@ -19,10 +29,22 @@ class LibraryUpdateErrorScreen : Screen() {
+@@ -19,14 +29,22 @@ class LibraryUpdateErrorScreen : Screen() {
          val screenModel = rememberScreenModel { LibraryUpdateErrorScreenModel() }
          val state by screenModel.state.collectAsState()
  
@@ -1597,13 +1597,16 @@ index 0987a0b9c..8dc458d6a 100644
 +            },
 +            onOpenExtensions = {
 +                navigator.push(BrowseSectionScreen(BrowseSectionScreen.Section.EXTENSIONS))
-+            },
+             },
+-            onClickCover = { item -> navigator.push(MangaScreen(item.error.mangaId)) },
+-            onMultiMigrateClicked = {
+-                navigator.push(MigrationConfigScreen(state.selected.map { it.error.mangaId }))
 +            onRetry = {
 +                LibraryUpdateJob.startNow(context)
 +                context.toast(MR.strings.updating_library)
              },
-             onClickCover = { item -> navigator.push(MangaScreen(item.error.mangaId)) },
-             onMultiMigrateClicked = {
+             onSelectAll = screenModel::toggleAllSelection,
+             onInvertSelection = screenModel::invertSelection,
 diff --git a/app/src/main/java/eu/kanade/tachiyomi/ui/libraryUpdateError/LibraryUpdateErrorScreenModel.kt b/app/src/main/java/eu/kanade/tachiyomi/ui/libraryUpdateError/LibraryUpdateErrorScreenModel.kt
 index 7a6e03070..ea953ee36 100644
 --- a/app/src/main/java/eu/kanade/tachiyomi/ui/libraryUpdateError/LibraryUpdateErrorScreenModel.kt
